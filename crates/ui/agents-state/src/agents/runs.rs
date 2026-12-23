@@ -143,9 +143,22 @@ impl AgentRun {
         format_elapsed(self.elapsed())
     }
 
-    pub fn visible_steps(&self) -> &[(Duration, String)] {
-        let skipped = self.steps.len().saturating_sub(VISIBLE_STEPS);
-        &self.steps[skipped..]
+    /// The whole answer of a finished run. The chip and the toast show only its start.
+    pub fn answer(&self) -> Option<&str> {
+        let answer = self.final_text.trim();
+        (self.state == RunState::Done && !answer.is_empty()).then_some(answer)
+    }
+
+    /// Plain text output turns every output line into a step. Beside the answer those only repeat it.
+    pub fn visible_steps(&self) -> Vec<&(Duration, String)> {
+        let answer = self.answer();
+        let steps: Vec<&(Duration, String)> = self
+            .steps
+            .iter()
+            .filter(|(_, step)| !answer.is_some_and(|answer| repeats_answer_line(step, answer)))
+            .collect();
+        let skipped = steps.len().saturating_sub(VISIBLE_STEPS);
+        steps[skipped..].to_vec()
     }
 
     pub fn log_lines(&self) -> &[String] {
@@ -162,7 +175,10 @@ impl AgentRun {
         let rows = match (&self.state, self.expanded) {
             (_, false) => 0,
             (RunState::Failed { .. }, true) => self.log_lines().len().max(1),
-            (_, true) => self.visible_steps().len().max(1),
+            (_, true) => {
+                let answer_rows = usize::from(self.answer().is_some());
+                (self.visible_steps().len() + answer_rows).max(1)
+            }
         };
         (rows, self.is_running())
     }
@@ -185,6 +201,15 @@ impl AgentRun {
         }
         self.current_step = text;
     }
+}
+
+/// A step from plain text output is one output line, cut and ended with "..." when it is long.
+fn repeats_answer_line(step: &str, answer: &str) -> bool {
+    let cut_start = step.strip_suffix("...").filter(|start| !start.is_empty());
+    answer
+        .lines()
+        .map(str::trim)
+        .any(|line| line == step || cut_start.is_some_and(|start| line.starts_with(start)))
 }
 
 fn can_resume(settings: &AgentSettings, run: &AgentRun) -> bool {
@@ -2656,10 +2681,56 @@ pub(super) mod tests {
         run.steps = (0..9)
             .map(|index| (Duration::from_secs(index), index.to_string()))
             .collect();
-        assert_eq!(run.layout_key(), (6, false));
+        // Six steps and the answer of the finished run.
+        assert_eq!(run.layout_key(), (7, false));
         assert_eq!(run.visible_steps()[0].1, "3");
         run.state = RunState::Running;
         assert_eq!(run.layout_key(), (6, true));
+    }
+
+    #[test]
+    fn only_a_finished_run_gives_its_whole_answer() {
+        let whole = format!("{}\n\nSecond paragraph.", "word ".repeat(40).trim());
+        let mut run = finished_run(1);
+        run.final_text = format!("  {whole}\n");
+        assert_eq!(run.answer(), Some(whole.as_str()));
+        run.state = RunState::Running;
+        assert_eq!(run.answer(), None);
+        run.state = RunState::Failed {
+            message: "exited 1".to_owned(),
+            log: Vec::new(),
+        };
+        assert_eq!(run.answer(), None);
+        run.state = RunState::Done;
+        run.final_text = " \n".to_owned();
+        assert_eq!(run.answer(), None);
+    }
+
+    #[test]
+    fn steps_that_repeat_the_answer_are_left_out_once_it_is_shown() {
+        let long_line = "The raw queries overlapped, ".repeat(5);
+        let long_line = long_line.trim();
+        let cut: String = long_line.chars().take(80).collect();
+        let cut_step = format!("{cut}...");
+        let mut run = finished_run(1);
+        run.expanded = true;
+        run.final_text = format!("Short line.\n\n  {long_line}\n");
+        run.steps = ["Read a.rs", "Short line.", cut_step.as_str()]
+            .into_iter()
+            .map(|step| (Duration::from_secs(1), step.to_owned()))
+            .collect();
+        let shown = |run: &AgentRun| -> Vec<String> {
+            run.visible_steps()
+                .into_iter()
+                .map(|(_, step)| step.clone())
+                .collect()
+        };
+        assert_eq!(shown(&run), ["Read a.rs"]);
+        assert_eq!(run.layout_key(), (2, false));
+        // Without an answer on screen the steps are all there is to read.
+        run.state = RunState::Running;
+        assert_eq!(shown(&run).len(), 3);
+        assert_eq!(run.layout_key(), (3, true));
     }
 
     #[test]

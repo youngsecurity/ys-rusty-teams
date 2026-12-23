@@ -17,6 +17,9 @@ const CHIP_MAX_WIDTH: f32 = 310.;
 const BUTTON_HEIGHT: f32 = 22.;
 const STATUS_ICON: f32 = 12.;
 const STEP_TIME_WIDTH: f32 = 30.;
+const ANSWER_WIDTH: f32 = 420.;
+const ANSWER_LINE_HEIGHT: f32 = 18.;
+const ANSWER_MAX_LINES: f32 = 16.;
 
 fn with_runs(cx: &mut App, change: impl FnOnce(&mut AgentRuns, &mut Context<AgentRuns>)) {
     cx.global::<AgentRunsHandle>().0.clone().update(cx, change);
@@ -235,6 +238,30 @@ fn stop_row(run_id: u64) -> Div {
     )
 }
 
+/// The whole answer, wrapped. A long one scrolls here so the message row stays bounded.
+fn answer_block(run_id: u64, answer: &str) -> Div {
+    let copied = answer.to_owned();
+    v_flex()
+        .gap(px(6.))
+        .child(
+            div()
+                .id(("agent-answer", run_id as usize))
+                .max_h(px(ANSWER_LINE_HEIGHT * ANSWER_MAX_LINES))
+                .overflow_y_scroll()
+                .line_height(px(ANSWER_LINE_HEIGHT))
+                .text_color(theme::text_strong())
+                .child(SharedString::from(answer.to_owned())),
+        )
+        .child(h_flex().justify_end().child(
+            chip_button(format!("agent-copy-{run_id}"), tr("common.copy"), false).on_click(
+                move |_, _, cx| {
+                    cx.stop_propagation();
+                    cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                },
+            ),
+        ))
+}
+
 fn detail_panel(run: &AgentRun, fill: Hsla) -> Div {
     let panel = v_flex()
         .w(px(CHIP_MAX_WIDTH))
@@ -259,16 +286,27 @@ fn detail_panel(run: &AgentRun, fill: Hsla) -> Div {
         }));
     }
     let steps = run.visible_steps();
-    if steps.is_empty() {
+    let answer = run.answer();
+    if steps.is_empty() && answer.is_none() {
         return panel
             .child(tr("agents.run.no_steps"))
             .when(run.is_running(), |panel| panel.child(stop_row(run.id)));
     }
-    let last = steps.len() - 1;
+    let current = answer.is_none().then(|| steps.len().saturating_sub(1));
     panel
+        .when(answer.is_some(), |panel| {
+            panel.w(px(ANSWER_WIDTH)).max_w_full()
+        })
         .children(steps.iter().enumerate().map(|(index, (elapsed, text))| {
-            step_row(format_elapsed(*elapsed), text.clone(), index == last)
+            step_row(
+                format_elapsed(*elapsed),
+                text.clone(),
+                current == Some(index),
+            )
         }))
+        .when_some(answer, |panel, answer| {
+            panel.child(answer_block(run.id, answer))
+        })
         .when(run.is_running(), |panel| panel.child(stop_row(run.id)))
 }
 
