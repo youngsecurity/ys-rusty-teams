@@ -616,7 +616,14 @@ struct BubbleExtras {
 }
 
 fn agent_chip(run: Option<AgentRun>) -> Option<Div> {
-    run.map(|run| div().py(px(2.)).child(run_chip(&run, theme::row_hover())))
+    // The width cap lets the expanded chip shrink in a narrow chat instead of being cut off at its edge.
+    run.map(|run| {
+        div()
+            .py(px(2.))
+            .min_w_0()
+            .max_w_full()
+            .child(run_chip(&run, theme::row_hover()))
+    })
 }
 
 /// Teams: bold "Important!" / "Urgent!" in capitals above the message text.
