@@ -143,22 +143,27 @@ impl AgentRun {
         format_elapsed(self.elapsed())
     }
 
-    /// The whole answer of a finished run. The chip and the toast show only its start.
+    /// The whole answer of a finished run, unchanged: leading indentation can matter in what is
+    /// copied. The chip and the toast show only its start.
     pub fn answer(&self) -> Option<&str> {
-        let answer = self.final_text.trim();
-        (self.state == RunState::Done && !answer.is_empty()).then_some(answer)
+        (self.state == RunState::Done && !self.final_text.trim().is_empty())
+            .then_some(self.final_text.as_str())
     }
 
-    /// Plain text output turns every output line into a step. Beside the answer those only repeat it.
-    pub fn visible_steps(&self) -> Vec<&(Duration, String)> {
-        let answer = self.answer();
-        let steps: Vec<&(Duration, String)> = self
-            .steps
-            .iter()
-            .filter(|(_, step)| !answer.is_some_and(|answer| repeats_answer_line(step, answer)))
-            .collect();
-        let skipped = steps.len().saturating_sub(VISIBLE_STEPS);
-        steps[skipped..].to_vec()
+    /// Plain text output turns every output line into a step, so beside the answer the steps only
+    /// repeat it. A run with any other step keeps its whole list: a tool step may start like an
+    /// answer line by chance.
+    pub fn visible_steps(&self) -> &[(Duration, String)] {
+        let only_answer_lines = self.answer().is_some_and(|answer| {
+            self.steps
+                .iter()
+                .all(|(_, step)| repeats_answer_line(step, answer))
+        });
+        if only_answer_lines {
+            return &[];
+        }
+        let skipped = self.steps.len().saturating_sub(VISIBLE_STEPS);
+        &self.steps[skipped..]
     }
 
     pub fn log_lines(&self) -> &[String] {
@@ -2690,9 +2695,10 @@ pub(super) mod tests {
 
     #[test]
     fn only_a_finished_run_gives_its_whole_answer() {
-        let whole = format!("{}\n\nSecond paragraph.", "word ".repeat(40).trim());
+        // Indentation and the line breaks around the text are part of the answer.
+        let whole = format!("\tfn first() {{}}\n\n{}\n", "word ".repeat(40));
         let mut run = finished_run(1);
-        run.final_text = format!("  {whole}\n");
+        run.final_text = whole.clone();
         assert_eq!(run.answer(), Some(whole.as_str()));
         run.state = RunState::Running;
         assert_eq!(run.answer(), None);
@@ -2707,30 +2713,35 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn steps_that_repeat_the_answer_are_left_out_once_it_is_shown() {
+    fn steps_that_are_only_the_answer_cut_into_lines_are_left_out_beside_it() {
         let long_line = "The raw queries overlapped, ".repeat(5);
         let long_line = long_line.trim();
         let cut: String = long_line.chars().take(80).collect();
         let cut_step = format!("{cut}...");
+        let steps = |texts: &[&str]| -> Vec<(Duration, String)> {
+            texts
+                .iter()
+                .map(|step| (Duration::from_secs(1), (*step).to_owned()))
+                .collect()
+        };
         let mut run = finished_run(1);
         run.expanded = true;
         run.final_text = format!("Short line.\n\n  {long_line}\n");
-        run.steps = ["Read a.rs", "Short line.", cut_step.as_str()]
-            .into_iter()
-            .map(|step| (Duration::from_secs(1), step.to_owned()))
-            .collect();
-        let shown = |run: &AgentRun| -> Vec<String> {
-            run.visible_steps()
-                .into_iter()
-                .map(|(_, step)| step.clone())
-                .collect()
-        };
-        assert_eq!(shown(&run), ["Read a.rs"]);
-        assert_eq!(run.layout_key(), (2, false));
+
+        // Plain text output: every step is an output line, cut when it is long.
+        run.steps = steps(&["Short line.", cut_step.as_str()]);
+        assert!(run.visible_steps().is_empty());
+        assert_eq!(run.layout_key(), (1, false));
         // Without an answer on screen the steps are all there is to read.
         run.state = RunState::Running;
-        assert_eq!(shown(&run).len(), 3);
-        assert_eq!(run.layout_key(), (3, true));
+        assert_eq!(run.visible_steps().len(), 2);
+        assert_eq!(run.layout_key(), (2, true));
+
+        // A run with a tool step keeps every step, also one that starts like an answer line.
+        run.state = RunState::Done;
+        run.steps = steps(&["Read a.rs", "Short line.", cut_step.as_str()]);
+        assert_eq!(run.visible_steps().len(), 3);
+        assert_eq!(run.layout_key(), (4, false));
     }
 
     #[test]
