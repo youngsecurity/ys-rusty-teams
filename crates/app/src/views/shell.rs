@@ -766,7 +766,11 @@ impl AppShell {
         shell
             .state
             .update(cx, |state, cx| state.refresh_connection_banner(cx));
-        if shell.state.read(cx).mode.demo && std::env::var_os(DEMO_UPDATE_VARIABLE).is_some() {
+        // A fork release never installs an update, also not the demo one.
+        if shell.state.read(cx).mode.demo
+            && std::env::var_os(DEMO_UPDATE_VARIABLE).is_some()
+            && !app_base::version::is_fork_build()
+        {
             shell.update = UpdateStatus::Ready;
         }
         let Startup {
@@ -895,6 +899,12 @@ impl AppShell {
         let Some(paths) = updater::current_paths() else {
             return;
         };
+        // A fork release never installs an update, also not one a build before it staged.
+        if app_base::version::is_fork_build() {
+            self.update = UpdateStatus::UpToDate;
+            cx.notify();
+            return;
+        }
         self.update = UpdateStatus::Installing;
         cx.notify();
         let open_link = self
