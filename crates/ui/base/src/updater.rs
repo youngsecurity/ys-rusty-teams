@@ -182,8 +182,16 @@ pub fn roll_back(files: &dyn FileSystem, completed: &[FileOperation]) {
 const DISABLE_VARIABLE: &str = "RUSTY_TEAMS_DISABLE_UPDATES";
 
 /// Set by IT to keep the installed version: no release checks, no downloads, no swaps.
+/// A fork release keeps its version too: the release feed is upstream's, and an update from it
+/// would replace the fork build with an upstream one. Fork releases are installed by hand.
 pub fn updates_disabled() -> bool {
-    std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+    crate::version::release_tag().is_some_and(is_fork_release)
+        || std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+}
+
+/// SemVer build metadata marks a fork release: `v0.12.0+ys.1`.
+fn is_fork_release(tag: &str) -> bool {
+    tag.contains('+')
 }
 
 pub fn check(paths: &UpdatePaths) -> bool {
@@ -341,6 +349,13 @@ mod tests {
             send_in_flight: false,
             in_call: false,
         }
+    }
+
+    #[test]
+    fn only_a_tag_with_build_metadata_is_a_fork_release() {
+        assert!(is_fork_release("v0.12.0+ys.1"));
+        assert!(!is_fork_release("v0.12.0"));
+        assert!(!is_fork_release("v0.13.0-nightly.202612240859"));
     }
 
     #[test]
