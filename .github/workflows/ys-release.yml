@@ -20,10 +20,31 @@ env:
   RUST_TOOLCHAIN: 1.100.1
 
 jobs:
+  # Only `vX.Y.Z+ys.N` is a fork release. Every other tag ends here.
+  tag:
+    name: Tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      fork: ${{ steps.check.outputs.fork }}
+    steps:
+      - name: Check
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+\+ys\.[0-9]+$ ]]; then
+            echo "fork=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$TAG is not a fork release tag (vX.Y.Z+ys.N), nothing to do."
+            echo "fork=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The same steps as the windows job in build.yml.
   windows:
     name: Windows
-    if: contains(github.ref_name, '+ys.')
+    needs: tag
+    if: needs.tag.outputs.fork == 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -55,10 +76,10 @@ jobs:
 
   release:
     name: Release
-    needs: windows
-    if: contains(github.ref_name, '+ys.')
+    needs: [tag, windows]
+    if: needs.tag.outputs.fork == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -71,6 +92,14 @@ jobs:
           name: teams-windows-amd64
           path: dist
 
+      # As in the release job of build.yml: every release carries this file.
+      - name: Third-party licenses
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" python3 .github/scripts/third_party_licenses.py "$RUNNER_TEMP/THIRD_PARTY_LICENSES"
+
+      # Asset names carry the version with `-` for the `+` (rusty-teams-0.12.0-ys.1-...), so a
+      # download link needs no escaping. `third_party_notice_url` builds the same name.
       - name: Package
         env:
           TAG: ${{ github.ref_name }}
@@ -78,15 +107,20 @@ jobs:
           set -euo pipefail
           version="${TAG#v}"
           upstream="v${version%%+*}"
+          asset_version="${version/+/-}"
           mkdir release
-          cp dist/teams.exe "release/rusty-teams-$version-windows-amd64.exe"
+          cp dist/teams.exe "release/rusty-teams-$asset_version-windows-amd64.exe"
+          cp "$RUNNER_TEMP/THIRD_PARTY_LICENSES" "release/rusty-teams-$asset_version-THIRD_PARTY_LICENSES.txt"
           (cd release && sha256sum -- * > SHA256SUMS)
+          # The fork does not carry upstream's tags. The notes list what the fork adds to this one.
+          git fetch --no-tags https://github.com/danieldaeschle/rusty-teams.git "refs/tags/$upstream:refs/tags/$upstream"
+          changes="$(git log --reverse --format='- %s' "$upstream..$TAG")"
           {
             echo "Fork release of upstream \`$upstream\`. Windows x64 only. It does not update itself: install a newer fork release by hand."
             echo
             echo "On top of upstream:"
             echo
-            git log --reverse --format='- %s' "$upstream..$TAG" | grep -v -E '^- (chore\(release\)|ci)' || true
+            grep -v -E '^- (chore\(release\)|ci)' <<<"$changes" || true
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
 
