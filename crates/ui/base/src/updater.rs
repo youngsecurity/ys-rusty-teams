@@ -181,8 +181,11 @@ pub fn roll_back(files: &dyn FileSystem, completed: &[FileOperation]) {
 const DISABLE_VARIABLE: &str = "RUSTY_TEAMS_DISABLE_UPDATES";
 
 /// Set by IT to keep the installed version: no release checks, no downloads, no swaps.
+/// A fork release keeps its version too: the release feed is upstream's, and an update from it
+/// would replace the fork build with an upstream one. Fork releases are installed by hand.
 pub fn updates_disabled() -> bool {
-    std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+    crate::version::is_fork_build()
+        || std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
 }
 
 pub fn check(paths: &UpdatePaths) -> bool {
