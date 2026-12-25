@@ -59,8 +59,9 @@ fn main() {
         let version = release_tag
             .as_deref()
             .map_or(env!("CARGO_PKG_VERSION"), |tag| &tag[1..]);
+        // A fork release tag carries build metadata (`v0.12.0+ys.1`): the resource takes the numbers only.
         let numbers = version
-            .split('-')
+            .split(['-', '+'])
             .next()
             .unwrap_or_default()
             .replace('.', ",");
