@@ -314,7 +314,7 @@ fn message_block(
         .child(content)
         .children(translation)
         .children(note)
-        .children(agent_run.map(|run| run_chip(&run, theme::surface_raised())))
+        .children(agent_run.map(|run| run_chip(&run, theme::surface_raised(), cx)))
         .children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
     let avatar = opens_profile(
         div().id(ElementId::Name(format!("post-avatar-{index}").into())),

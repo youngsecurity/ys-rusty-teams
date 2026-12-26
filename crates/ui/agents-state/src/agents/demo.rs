@@ -46,7 +46,7 @@ fn run_for(
             .iter()
             .map(|(seconds, text)| (Duration::from_secs(*seconds), (*text).to_owned()))
             .collect(),
-        final_text: "Group the shift report by plant, then export it.\n\nOpen points:\n- The night shift totals for the second plant are missing, so the export would show an empty column there until they are entered.\n- The export still uses the old column order."
+        final_text: "Group the shift report by plant, then export it.\n\n## Open points\n\n- The **night shift** totals for the second plant are missing, so the export would show an empty column there until they are entered.\n- The export still uses the old column order, see `columns.toml` and [the column spec](https://example.com/columns)."
             .to_owned(),
         started_at,
         ended_at: finished.then(|| started_at + ChronoDuration::seconds(elapsed_seconds)),
