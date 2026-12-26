@@ -8,7 +8,7 @@ use gpui_kit::*;
 use super::runs::{AgentRun, AgentRuns, RunState, format_elapsed};
 use super::spinner::spinner;
 use super::{AgentRunsHandle, open_session, retry_run};
-use crate::agent_api::body::body_blocks;
+use crate::agent_api::body::answer_blocks;
 use crate::i18n::tr;
 use crate::render::render_blocks_in_full;
 use crate::theme;
@@ -241,10 +241,14 @@ fn stop_row(run_id: u64) -> Div {
 }
 
 /// The whole answer. A long one scrolls here so the message row stays bounded.
-/// Agents answer in Markdown: it is rendered as in an agent's draft, and Copy keeps the text as it came.
+/// Markdown is rendered as in an agent's draft, plain text is shown as it came, and Copy keeps
+/// the text as it came in both cases.
 fn answer_block(run_id: u64, answer: &str, cx: &App) -> Div {
     let copied = answer.to_owned();
-    let blocks = body_blocks(answer, &[]);
+    let body = match answer_blocks(answer) {
+        Some(blocks) => render_blocks_in_full(&blocks, &format!("agent-answer-body-{run_id}"), cx),
+        None => SharedString::from(answer.to_owned()).into_any_element(),
+    };
     v_flex()
         .gap(px(6.))
         .child(
@@ -254,11 +258,7 @@ fn answer_block(run_id: u64, answer: &str, cx: &App) -> Div {
                 .overflow_y_scroll()
                 .line_height(px(ANSWER_LINE_HEIGHT))
                 .text_color(theme::text_strong())
-                .child(render_blocks_in_full(
-                    &blocks,
-                    &format!("agent-answer-body-{run_id}"),
-                    cx,
-                )),
+                .child(body),
         )
         .child(h_flex().justify_end().child(
             chip_button(format!("agent-copy-{run_id}"), tr("common.copy"), false).on_click(

@@ -12,10 +12,46 @@ pub fn body_blocks(text: &str, mentions: &[mcp::ProposalMention]) -> Vec<Block> 
     layout_blocks(&teams_core::html_to_spans(&html))
 }
 
+/// The blocks of a finished run's answer, or `None` when it has no Markdown to render. Plain
+/// text is then shown as it came: the conversion would drop its indentation and its line breaks.
+pub fn answer_blocks(text: &str) -> Option<Vec<Block>> {
+    let blocks = body_blocks(text, &[]);
+    let plain = blocks.iter().all(|block| match block {
+        Block::Paragraph(inline) => inline
+            .segments
+            .iter()
+            .all(|segment| segment.style.is_plain() && segment.link.is_none()),
+        _ => false,
+    });
+    (!plain).then_some(blocks)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::body_blocks;
+    use super::{answer_blocks, body_blocks};
     use crate::render::Block;
+
+    #[test]
+    fn an_answer_without_markdown_is_left_as_plain_text() {
+        assert_eq!(answer_blocks("Done."), None);
+        assert_eq!(
+            answer_blocks("\tfn first() {}\n\nresult line one\nline two\n"),
+            None
+        );
+    }
+
+    #[test]
+    fn an_answer_with_markdown_is_rendered() {
+        for answer in [
+            "## Open points\n\ntext",
+            "A **bold** word",
+            "- one\n- two",
+            "Run `cargo t` first",
+            "See https://example.com/columns",
+        ] {
+            assert!(answer_blocks(answer).is_some(), "{answer}");
+        }
+    }
 
     #[test]
     fn the_card_body_renders_markdown_like_a_sent_message() {
