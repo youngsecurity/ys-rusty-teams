@@ -8,7 +8,7 @@ use gpui_kit::*;
 use super::runs::{AgentRun, AgentRuns, RunState, format_elapsed};
 use super::spinner::spinner;
 use super::{AgentRunsHandle, open_session, retry_run};
-use crate::agent_api::body::answer_blocks;
+use crate::agent_api::body::run_answer_blocks;
 use crate::i18n::tr;
 use crate::render::render_blocks_in_full;
 use crate::theme;
@@ -245,7 +245,7 @@ fn stop_row(run_id: u64) -> Div {
 /// the text as it came in both cases.
 fn answer_block(run_id: u64, answer: &str, cx: &App) -> Div {
     let copied = answer.to_owned();
-    let body = match answer_blocks(answer) {
+    let body = match run_answer_blocks(run_id, answer) {
         Some(blocks) => render_blocks_in_full(&blocks, &format!("agent-answer-body-{run_id}"), cx),
         None => SharedString::from(answer.to_owned()).into_any_element(),
     };
