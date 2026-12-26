@@ -8,7 +8,9 @@ use gpui_kit::*;
 use super::runs::{AgentRun, AgentRuns, RunState, format_elapsed};
 use super::spinner::spinner;
 use super::{AgentRunsHandle, open_session, retry_run};
+use crate::agent_api::body::body_blocks;
 use crate::i18n::tr;
+use crate::render::render_blocks_in_full;
 use crate::theme;
 use crate::views::widgets::icon;
 
@@ -238,9 +240,11 @@ fn stop_row(run_id: u64) -> Div {
     )
 }
 
-/// The whole answer, wrapped. A long one scrolls here so the message row stays bounded.
-fn answer_block(run_id: u64, answer: &str) -> Div {
+/// The whole answer. A long one scrolls here so the message row stays bounded.
+/// Agents answer in Markdown: it is rendered as in an agent's draft, and Copy keeps the text as it came.
+fn answer_block(run_id: u64, answer: &str, cx: &App) -> Div {
     let copied = answer.to_owned();
+    let blocks = body_blocks(answer, &[]);
     v_flex()
         .gap(px(6.))
         .child(
@@ -250,7 +254,11 @@ fn answer_block(run_id: u64, answer: &str) -> Div {
                 .overflow_y_scroll()
                 .line_height(px(ANSWER_LINE_HEIGHT))
                 .text_color(theme::text_strong())
-                .child(SharedString::from(answer.to_owned())),
+                .child(render_blocks_in_full(
+                    &blocks,
+                    &format!("agent-answer-body-{run_id}"),
+                    cx,
+                )),
         )
         .child(h_flex().justify_end().child(
             chip_button(format!("agent-copy-{run_id}"), tr("common.copy"), false).on_click(
@@ -262,7 +270,7 @@ fn answer_block(run_id: u64, answer: &str) -> Div {
         ))
 }
 
-fn detail_panel(run: &AgentRun, fill: Hsla) -> Div {
+fn detail_panel(run: &AgentRun, fill: Hsla, cx: &App) -> Div {
     let panel = v_flex()
         .w(px(CHIP_MAX_WIDTH))
         .py(px(8.))
@@ -305,16 +313,18 @@ fn detail_panel(run: &AgentRun, fill: Hsla) -> Div {
             )
         }))
         .when_some(answer, |panel, answer| {
-            panel.child(answer_block(run.id, answer))
+            panel.child(answer_block(run.id, answer, cx))
         })
         .when(run.is_running(), |panel| panel.child(stop_row(run.id)))
 }
 
-pub fn run_chip(run: &AgentRun, fill: Hsla) -> AnyElement {
+pub fn run_chip(run: &AgentRun, fill: Hsla, cx: &App) -> AnyElement {
     v_flex()
         .gap(px(4.))
         .items_start()
         .child(chip_row(run, fill))
-        .when(run.expanded, |column| column.child(detail_panel(run, fill)))
+        .when(run.expanded, |column| {
+            column.child(detail_panel(run, fill, cx))
+        })
         .into_any_element()
 }

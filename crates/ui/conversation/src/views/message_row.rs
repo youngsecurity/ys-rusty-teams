@@ -615,14 +615,14 @@ struct BubbleExtras {
     status_icons: StatusIcons,
 }
 
-fn agent_chip(run: Option<AgentRun>) -> Option<Div> {
+fn agent_chip(run: Option<AgentRun>, cx: &App) -> Option<Div> {
     // The width cap lets the expanded chip shrink in a narrow chat instead of being cut off at its edge.
     run.map(|run| {
         div()
             .py(px(2.))
             .min_w_0()
             .max_w_full()
-            .child(run_chip(&run, theme::row_hover()))
+            .child(run_chip(&run, theme::row_hover(), cx))
     })
 }
 
@@ -963,7 +963,7 @@ fn left_row(
         );
     }
     column = column.child(bubble(row, index, own, directory, extras, cx));
-    column = column.children(agent_chip(agent_run));
+    column = column.children(agent_chip(agent_run, cx));
     column = column.children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
     column = column.children(translation_line(row, index, translation.as_ref()));
     if let Some(note) = delivery_note(row, delivery, index) {
@@ -1030,7 +1030,7 @@ fn own_row(
                 .child(bubble(row, index, true, directory, extras, cx)),
         ),
     );
-    column = column.children(agent_chip(agent_run));
+    column = column.children(agent_chip(agent_run, cx));
     column = column.children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
     column = column.children(translation_line(row, index, translation.as_ref()));
     if let Some(note) = delivery_note(row, delivery, index) {

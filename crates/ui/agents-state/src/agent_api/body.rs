@@ -32,6 +32,26 @@ mod tests {
         assert!(inline.segments.iter().any(|segment| segment.style.code));
     }
 
+    /// The answer of a finished run goes through here too, and agents write headings.
+    #[test]
+    fn a_heading_and_bold_text_lose_their_markdown_marks() {
+        let blocks = body_blocks("## Open points\n\n**Why it matters:** the rest", &[]);
+        let [
+            Block::Heading {
+                level,
+                inline: heading,
+            },
+            Block::Paragraph(paragraph),
+        ] = blocks.as_slice()
+        else {
+            panic!("{blocks:?}");
+        };
+        assert_eq!(*level, 2);
+        assert_eq!(heading.text, "Open points");
+        assert_eq!(paragraph.text, "Why it matters: the rest");
+        assert!(paragraph.segments.iter().any(|segment| segment.style.bold));
+    }
+
     #[test]
     fn long_bodies_keep_their_end() {
         let long = format!("{}the end", "word ".repeat(2000));
