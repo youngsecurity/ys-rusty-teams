@@ -1,40 +1,56 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
 use app_base::format::{self, WeekdayWidth, weekday_name};
 use chatsvc::outlook_cloud_settings::ShortenEvents;
-use chatsvc::{CalendarEvent, ResponseType, join_info_text};
-use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike, Utc};
+use chatsvc::{CalendarEvent, EventChange, ResponseType, ShowAs, join_info_text};
+use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime, Timelike, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Selectable as _, Sizable as _};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{Icon, Selectable as _, Sizable as _};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::calendar_date_picker::date_picker_button;
-use super::calendar_event_dialog::open_calendar_event;
+use super::calendar_event_dialog::actions::{
+    SWATCH_SIZE, category_choices, confirm_delete, duplicate_copy,
+};
+use super::calendar_event_dialog::{known_details, open_calendar_event};
+use super::calendar_filter::{self, CalendarFilter};
 use super::calendar_month::month_grid;
 use super::calendar_picker;
+use super::forward_meeting_dialog::open_forward_meeting;
 use super::join_dialog::open_join_with_id;
 use super::meeting_proposal_card::meeting_proposal_cards;
-use super::new_meeting_dialog::{open_new_meeting, open_new_meeting_at};
+use super::new_meeting_dialog::{
+    open_meeting_copy, open_new_meeting, open_new_meeting_at, show_as_label,
+};
 use super::rsvp_menu::rsvp_menu;
 use super::scroll_edge::scroll_offset;
+use super::shortcuts::{
+    CalendarDayView, CalendarMonthView, CalendarNewEvent, CalendarNextMonth, CalendarNextPeriod,
+    CalendarNextWeek, CalendarPreviousMonth, CalendarPreviousPeriod, CalendarPreviousWeek,
+    CalendarToToday, CalendarWeekView, CalendarWorkWeekView, Scope, bind_scopes,
+};
 use crate::app_state::{AppEvent, AppState};
 use crate::call::calendar_now::{
     DEFAULT_GRID_VIEWPORT, FollowNow, MANUAL_SCROLL_EPSILON, NOW_BIAS_FRACTION, hour_height,
     now_scroll_offset_y, offset_differs, shows_hour_grid, work_start_scroll_offset_y,
 };
-use crate::call::schedule::DEFAULT_LENGTH_MINUTES;
-use crate::call::slot_select::{FormTimes, SlotSelection, minute_at};
+use crate::call::can_forward;
+use crate::call::schedule::{DEFAULT_LENGTH_MINUTES, utc_of};
+use crate::call::slot_select::{FormTimes, SlotSelection, drop_slot, minute_at};
 use crate::call::week_grid::{
     CalendarSpan, EventLook, WeekBlock, WeekDay, WeekLayout, all_day_bars, all_day_lanes,
     calendar_index, event_look, hour_label, month_shown, week_days,
 };
-use crate::i18n::tr;
+use crate::event_change::can_move_series;
+use crate::event_change::{can_change_own_copy, toggled_category};
+use crate::i18n::{tr, tr_with};
 use crate::people_calendars::PeopleCalendars;
 use crate::theme;
 use crate::views::widgets::icon;
@@ -56,6 +72,7 @@ pub const CALENDAR_DAY_HEADERS_TAG: &str = "shell/islands/calendar/day-headers";
 pub const CALENDAR_NEW_MEETING_TAG: &str = "shell/islands/calendar/header/new-meeting";
 pub const CALENDAR_SPAN_BUTTON_TAG: &str = "shell/islands/calendar/header/span";
 pub const CALENDAR_MERGE_TAG: &str = "shell/islands/calendar/header/merge";
+pub const CALENDAR_FILTER_TAG: &str = "shell/islands/calendar/header/filter";
 pub const PEOPLE_LOADING_TAG: &str = "shell/islands/calendar/people-loading";
 pub const PEOPLE_NOTICE_TAG: &str = "shell/islands/calendar/people-notice";
 pub const CALENDAR_PANELS_TAG: &str = "shell/islands/calendar/panels";
@@ -63,6 +80,11 @@ pub const COMPACT_HEADER_WIDTH: f32 = 960.;
 /// Header widths below which button labels give way to icons (German labels are longest).
 const SECONDARY_LABELS_WIDTH: f32 = 1080.;
 const PRIMARY_LABELS_WIDTH: f32 = 780.;
+const FILTER_LABEL_WIDTH: f32 = 140.;
+
+pub fn bind_keys(cx: &mut App) {
+    bind_scopes(cx, &[Scope::Calendar]);
+}
 
 /// Which header buttons keep their text at a given header width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,12 +120,50 @@ const CHROME_HEIGHT: f32 = HEADER_HEIGHT + DAY_HEADER_HEIGHT + ALL_DAY_HEIGHT;
 const SELECTION_FILL_OPACITY: f32 = 0.24;
 /// Height below which the picked block drops its time label.
 const SELECTION_LABEL_HEIGHT: f32 = 18.;
+/// Pointer travel that turns a press on a meeting into a drag.
+const DRAG_THRESHOLD: f32 = 4.;
 
 /// A left press on an empty slot that is still held; the block grows from `anchor`.
 #[derive(Debug, Clone, Copy)]
 struct SlotDrag {
     date: NaiveDate,
     anchor: i64,
+}
+
+/// A left press on a meeting of mine that is still held; moving past `DRAG_THRESHOLD` drags it.
+#[derive(Debug, Clone)]
+struct EventDrag {
+    event: CalendarEvent,
+    color: Hsla,
+    /// Where the press was on the grid's content, so scrolling counts as travel.
+    pressed: Point<Pixels>,
+    moved: bool,
+    /// Day and start minute under the pointer; `None` outside the user's own columns, where a
+    /// release cancels.
+    target: Option<(NaiveDate, i64)>,
+}
+
+impl EventDrag {
+    fn duration_minutes(&self) -> i64 {
+        (self.event.end - self.event.start).num_minutes()
+    }
+
+    fn origin(&self) -> (NaiveDate, i64) {
+        let date = self.event.start.with_timezone(&Local).date_naive();
+        (date, minute_of_day(self.event.start))
+    }
+
+    /// The new start, `None` when it was dropped where it started or outside.
+    fn new_start(&self) -> Option<DateTime<Utc>> {
+        let (date, minute) = self.target.filter(|target| *target != self.origin())?;
+        let time = NaiveTime::from_num_seconds_from_midnight_opt(minute as u32 * 60, 0)?;
+        utc_of(&Local, date, time)
+    }
+}
+
+fn minute_of_day(moment: DateTime<Utc>) -> i64 {
+    let local = moment.with_timezone(&Local);
+    i64::from(local.hour() * 60 + local.minute())
 }
 
 /// One calendar of the hour grid: the user's own calendars together, or one colleague's.
@@ -138,6 +198,7 @@ pub struct CalendarView {
     panel_scroll: ScrollHandle,
     follow_now: FollowNow,
     seen_scroll_to_now: u64,
+    filter: Option<CalendarFilter>,
     last_programmatic_offset: f32,
     skip_manual_check: bool,
     clock_running: bool,
@@ -150,8 +211,17 @@ pub struct CalendarView {
     /// Whether the last frame showed any part of the picked block.
     selection_in_sight: Rc<Cell<bool>>,
     slot_drag: Option<SlotDrag>,
+    /// Focus for the calendar view so calendar shortcuts apply while it is active.
+    focus_handle: FocusHandle,
+    event_drag: Option<EventDrag>,
+    /// The release that ends a drag must not also open the meeting.
+    dragged: bool,
+    /// Where the last frame put the user's own day columns.
+    day_columns: Rc<RefCell<Vec<(NaiveDate, Bounds<Pixels>)>>>,
     /// Focus for the hour grid, so Escape can drop the picked block.
     grid_focus: FocusHandle,
+    /// True when Calendar is hidden or covered by an app overlay.
+    covered: bool,
     _observation: Subscription,
     _calendar_observation: Subscription,
     _agent_observation: Option<Subscription>,
@@ -186,6 +256,7 @@ impl CalendarView {
             scroll: ScrollHandle::new(),
             panel_scroll: ScrollHandle::new(),
             follow_now: FollowNow { active: true },
+            filter: None,
             seen_scroll_to_now: 0,
             last_programmatic_offset: 0.,
             skip_manual_check: false,
@@ -196,7 +267,12 @@ impl CalendarView {
             slot_selection: None,
             selection_in_sight: Rc::default(),
             slot_drag: None,
+            focus_handle: cx.focus_handle(),
+            event_drag: None,
+            dragged: false,
+            day_columns: Rc::default(),
             grid_focus: cx.focus_handle(),
+            covered: false,
             _observation: observation,
             _calendar_observation: calendar_observation,
             _agent_observation: agent_observation,
@@ -322,6 +398,38 @@ impl CalendarView {
         }
     }
 
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.focus_handle, cx);
+    }
+
+    pub fn has_focus(&self, window: &Window) -> bool {
+        self.focus_handle.is_focused(window) || self.grid_focus.is_focused(window)
+    }
+
+    pub fn set_covered(&mut self, covered: bool, cx: &mut Context<Self>) {
+        if self.covered != covered {
+            self.covered = covered;
+            cx.notify();
+        }
+    }
+
+    fn run_shortcut(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        action: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
+    ) {
+        let popup_open = window
+            .context_stack()
+            .iter()
+            .any(|context| context.contains("PopupMenu") || context.contains("Popover"));
+        if self.covered || popup_open || window.has_active_dialog(cx) {
+            cx.propagate();
+            return;
+        }
+        action(self, window, cx);
+    }
+
     fn on_grid_scroll_wheel(
         &mut self,
         event: &ScrollWheelEvent,
@@ -333,11 +441,11 @@ impl CalendarView {
         if scrolls_time(delta) {
             self.follow_now.note_manual_scroll();
         }
-        if self.slot_drag.is_some() {
+        if self.slot_drag.is_some() || self.event_drag.is_some() {
             // A wheel turn moves the grid under a still pointer; follow it once the
             // new offset is in.
             cx.on_next_frame(window, |view, window, cx| {
-                view.drag_slot_to(window.mouse_position(), cx)
+                view.drag_to(window.mouse_position(), cx)
             });
         }
         cx.notify();
@@ -347,13 +455,17 @@ impl CalendarView {
         60 / self.steps_per_hour.max(1) as i64
     }
 
-    /// Grid step under a window position; the day's columns scroll together, so the
-    /// scroll container's top plus its offset is where midnight sits.
+    /// A window position with its height measured from midnight: the day's columns scroll
+    /// together, so the scroll container's top plus its offset is where midnight sits.
+    fn content_position(&self, position: Point<Pixels>) -> Point<Pixels> {
+        let content_top = self.scroll.bounds().top() + scroll_offset(&self.scroll).y;
+        point(position.x, position.y - content_top)
+    }
+
+    /// Grid step under a window position.
     fn minute_at_position(&self, position: Point<Pixels>) -> i64 {
-        let content_top =
-            f32::from(self.scroll.bounds().top()) + f32::from(scroll_offset(&self.scroll).y);
         minute_at(
-            f32::from(position.y) - content_top,
+            f32::from(self.content_position(position).y),
             self.hour_height,
             self.step_minutes(),
         )
@@ -407,6 +519,99 @@ impl CalendarView {
         }
     }
 
+    fn press_event(
+        &mut self,
+        event: CalendarEvent,
+        color: Hsla,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.clear_slot_selection(cx);
+        let mut drag = EventDrag {
+            pressed: self.content_position(position),
+            moved: false,
+            target: None,
+            event,
+            color,
+        };
+        drag.target = Some(drag.origin());
+        self.event_drag = Some(drag);
+        cx.notify();
+    }
+
+    fn drag_event_to(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        let content = self.content_position(position);
+        let (hour_height, step) = (self.hour_height, self.step_minutes());
+        // Columns run on under the grid's edges and the pinned hour labels.
+        let panels = self.panel_scroll.bounds();
+        let visible = self.scroll.bounds().contains(&position)
+            && panels.contains(&position)
+            && position.x >= panels.left() + px(gutter_width());
+        let date = self
+            .day_columns
+            .borrow()
+            .iter()
+            .find(|(_, column)| {
+                visible && position.x >= column.left() && position.x < column.right()
+            })
+            .map(|(date, _)| *date);
+        let Some(drag) = &mut self.event_drag else {
+            return;
+        };
+        let away = content - drag.pressed;
+        drag.moved |= f32::from(away.x).abs().max(f32::from(away.y).abs()) > DRAG_THRESHOLD;
+        if !drag.moved {
+            return;
+        }
+        drag.target = drop_slot(
+            date,
+            minute_of_day(drag.event.start),
+            drag.duration_minutes(),
+            f32::from(away.y),
+            hour_height,
+            step,
+        );
+        cx.notify();
+    }
+
+    fn drag_to(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        self.drag_slot_to(position, cx);
+        self.drag_event_to(position, cx);
+    }
+
+    fn end_drag(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_slot_drag(cx);
+        // Where the button was let go decides, not the last move.
+        self.drag_event_to(position, cx);
+        let Some(drag) = self.event_drag.take() else {
+            return;
+        };
+        cx.notify();
+        if !drag.moved {
+            return;
+        }
+        self.dragged = true;
+        let Some(start) = drag.new_start() else {
+            return;
+        };
+        if is_occurrence(&drag.event) || invites_others(&drag.event) {
+            ask_what_to_move(self.calendar.clone(), drag.event, start, window, cx);
+        } else {
+            self.calendar.update(cx, |state, cx| {
+                state.move_calendar_event(&drag.event, start, false, cx)
+            });
+        }
+    }
+
+    fn cancel_event_drag(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(drag) = self.event_drag.take() else {
+            return false;
+        };
+        self.dragged = drag.moved;
+        cx.notify();
+        true
+    }
+
     /// Right press on an empty slot: keep the picked block when the press is inside
     /// it, otherwise pick just that slot, so the menu always has a block to use.
     fn right_press_slot(
@@ -442,7 +647,7 @@ impl CalendarView {
         }
     }
 
-    /// While a block is being picked, follow the pointer outside the grid and over
+    /// While a block is being picked or a meeting dragged, follow the pointer outside the grid and over
     /// meetings too. Releases are caught on the grid itself (see `grid`), whose
     /// listeners already exist when the press lands.
     fn slot_drag_listener(&self, cx: &Context<Self>) -> impl IntoElement {
@@ -451,7 +656,7 @@ impl CalendarView {
             |_, _, _| {},
             move |_, _, window, _| {
                 let moved = view.clone();
-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                     if !phase.bubble() {
                         return;
                     }
@@ -459,9 +664,9 @@ impl CalendarView {
                     moved
                         .update(cx, |view, cx| {
                             if held {
-                                view.drag_slot_to(event.position, cx);
+                                view.drag_to(event.position, cx);
                             } else {
-                                view.end_slot_drag(cx);
+                                view.end_drag(event.position, window, cx);
                             }
                         })
                         .ok();
@@ -674,6 +879,7 @@ impl CalendarView {
                         })
                     })
             }))
+            .child(self.filter_button(labels, cx))
             .child(
                 Button::new("calendar-span")
                     .debug_selector(|| CALENDAR_SPAN_BUTTON_TAG.into())
@@ -745,6 +951,49 @@ impl CalendarView {
                         new_meeting_from_grid(&grid, new_state.clone(), window, cx)
                     }),
             )
+    }
+
+    fn pick_filter(&mut self, choice: Option<CalendarFilter>, cx: &mut Context<Self>) {
+        self.filter = choice.filter(|choice| self.filter.as_ref() != Some(choice));
+        cx.notify();
+    }
+
+    fn filter_button(&self, labels: HeaderLabels, cx: &Context<Self>) -> impl IntoElement {
+        let (view, chosen) = (cx.entity().downgrade(), self.filter.clone());
+        let calendar = self.calendar.clone();
+        let title = tr("calendar.filter.title");
+        let (label, name) = match &chosen {
+            Some(filter) => (filter.label(), format!("{title}: {}", filter.label())),
+            None => (title.clone(), title),
+        };
+        Button::new("calendar-filter")
+            .debug_selector(|| CALENDAR_FILTER_TAG.into())
+            .small()
+            .ghost()
+            .icon(IconName::Funnel)
+            .selected(chosen.is_some())
+            .accessibility_label(name.clone())
+            // The label can be cut off or left out.
+            .tooltip(name)
+            .map(|button| {
+                if labels.primary {
+                    // A long category name must not push the other buttons out of the header.
+                    button.child(div().max_w(px(FILTER_LABEL_WIDTH)).truncate().child(label))
+                } else {
+                    button.w_auto().px_2()
+                }
+            })
+            .dropdown_caret(true)
+            .dropdown_menu(move |menu, window, cx| {
+                let state = calendar.read(cx);
+                // The presets leave out the categories without a color.
+                let listed: Vec<String> = (state.app().iter())
+                    .flat_map(|app| &app.read(cx).outlook_categories)
+                    .map(|category| category.name.clone())
+                    .collect();
+                let categories = category_choices(&state.category_presets, &listed);
+                filter_menu(menu, &view, chosen.as_ref(), categories, window, cx)
+            })
     }
 
     /// Day number above the full weekday name; today in the accent colour with its bar.
@@ -997,12 +1246,14 @@ impl CalendarView {
                                                                 cx,
                                                             );
                                                         })
-                                                        .context_menu(move |menu, _, _| {
+                                                        .context_menu(move |menu, window, cx| {
                                                             event_menu(
                                                                 menu,
                                                                 &menu_state,
                                                                 &menu_event,
                                                                 send_response,
+                                                                window,
+                                                                cx,
                                                             )
                                                         }),
                                                 ),
@@ -1022,7 +1273,11 @@ impl CalendarView {
         color: Hsla,
         day: NaiveDate,
         send_response: bool,
-    ) -> impl IntoElement {
+        own: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let movable = own && self.calendar.read(cx).can_move_event(event);
+        let (drag_event, view) = (event.clone(), cx.entity().downgrade());
         let top = block.start_minute as f32 / 60. * self.hour_height;
         let height = ((block.end_minute - block.start_minute) as f32 / 60. * self.hour_height
             - BLOCK_GAP)
@@ -1052,13 +1307,26 @@ impl CalendarView {
             EventLook::Free | EventLook::Tentative => (theme::text_soft(), theme::text_muted()),
         };
         // Day-qualified id: overnight / multi-day spans reuse object_id per column.
+        let subject_tag = format!("calendar-event/{}", event.subject);
         div()
             .id(SharedString::from(format!(
                 "calendar-event-{}-{}",
                 event.object_id, day
             )))
+            .debug_selector(move || subject_tag)
             // Presses on a meeting must not reach the empty-slot layer under it.
             .block_mouse_except_scroll()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |view, press: &MouseDownEvent, window, cx| {
+                    view.dragged = false;
+                    if movable {
+                        // So Escape reaches the grid.
+                        window.focus(&view.grid_focus, cx);
+                        view.press_event(drag_event.clone(), color, press.position, cx);
+                    }
+                }),
+            )
             .absolute()
             .top(px(top))
             .h(px(height))
@@ -1100,33 +1368,44 @@ impl CalendarView {
                     })
                     .when(can_join, |block| {
                         block.child(
-                            div().flex_none().pr(px(4.)).pt(px(3.)).child(
-                                Button::new(SharedString::from(format!(
-                                    "calendar-join-{}-{}",
-                                    event.object_id, day
-                                )))
-                                .xsmall()
-                                .primary()
-                                .label(tr("common.join"))
-                                .on_click(move |_, _, cx| {
-                                    cx.stop_propagation();
-                                    join_state.update(cx, |state, cx| {
-                                        state.join_calendar_meeting(
-                                            join_url.as_deref(),
-                                            &subject,
-                                            cx,
-                                        )
-                                    });
-                                }),
-                            ),
+                            div()
+                                .flex_none()
+                                .pr(px(4.))
+                                .pt(px(3.))
+                                // A press on Join does not pick the meeting up.
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .child(
+                                    Button::new(SharedString::from(format!(
+                                        "calendar-join-{}-{}",
+                                        event.object_id, day
+                                    )))
+                                    .xsmall()
+                                    .primary()
+                                    .label(tr("common.join"))
+                                    .on_click(
+                                        move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            join_state.update(cx, |state, cx| {
+                                                state.join_calendar_meeting(
+                                                    join_url.as_deref(),
+                                                    &subject,
+                                                    cx,
+                                                )
+                                            });
+                                        },
+                                    ),
+                                ),
                         )
                     }),
             )
             .on_click(move |_, window, cx| {
+                if view.read_with(cx, |view, _| view.dragged).unwrap_or(false) {
+                    return;
+                }
                 open_calendar_event(open_state.clone(), open_event.clone(), window, cx);
             })
-            .context_menu(move |menu, _, _| {
-                event_menu(menu, &menu_state, &menu_event, send_response)
+            .context_menu(move |menu, window, cx| {
+                event_menu(menu, &menu_state, &menu_event, send_response, window, cx)
             })
     }
 
@@ -1155,7 +1434,8 @@ impl CalendarView {
             .any(|panel| panel.days.iter().any(|day| day.date == today));
         let minute_y = |minute: i64| minute as f32 / 60. * row;
         let selection = self.slot_selection;
-        let dragging = self.slot_drag.is_some();
+        let dragging = self.slot_drag.is_some() || self.event_drag.is_some();
+        let drag = self.event_drag.as_ref().filter(|drag| drag.moved);
         div()
             .id("calendar-grid")
             .flex_1()
@@ -1165,7 +1445,12 @@ impl CalendarView {
             .track_scroll(&self.scroll)
             .track_focus(&self.grid_focus)
             .on_key_down(cx.listener(|view, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && view.slot_selection.is_some() {
+                if event.keystroke.key != "escape" {
+                    return;
+                }
+                if view.cancel_event_drag(cx) {
+                    cx.stop_propagation();
+                } else if view.slot_selection.is_some() {
                     view.clear_slot_selection(cx);
                     cx.stop_propagation();
                 }
@@ -1175,11 +1460,15 @@ impl CalendarView {
             // the grid's): either way a left release ends the drag.
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|view, _: &MouseUpEvent, _, cx| view.end_slot_drag(cx)),
+                cx.listener(|view, event: &MouseUpEvent, window, cx| {
+                    view.end_drag(event.position, window, cx)
+                }),
             )
             .on_mouse_up_out(
                 MouseButton::Left,
-                cx.listener(|view, _: &MouseUpEvent, _, cx| view.end_slot_drag(cx)),
+                cx.listener(|view, event: &MouseUpEvent, window, cx| {
+                    view.end_drag(event.position, window, cx)
+                }),
             )
             .when(dragging, |grid| grid.child(self.slot_drag_listener(cx)))
             .child(
@@ -1223,7 +1512,11 @@ impl CalendarView {
                                     .border_l_1()
                                     .border_color(theme::border())
                                     // New meetings go into the user's own calendar.
-                                    .when(own, |column| column.child(self.slot_layer(day.date, cx)))
+                                    .when(own, |column| {
+                                        column
+                                            .child(record_column(&self.day_columns, day.date))
+                                            .child(self.slot_layer(day.date, cx))
+                                    })
                                     .children(shading)
                                     .children((1..24 * steps).map(|step| {
                                         let line = div()
@@ -1243,15 +1536,55 @@ impl CalendarView {
                                             .filter(|selection| own && selection.date == day.date)
                                             .map(|selection| self.selection_block(&selection)),
                                     )
-                                    .children(day.blocks.iter().map(|block| {
-                                        self.event_block(
-                                            block,
-                                            &panel.events[block.event_index],
-                                            panel.colors[block.event_index],
-                                            day.date,
-                                            send_response,
-                                        )
-                                    }))
+                                    .children(
+                                        day.blocks
+                                            .iter()
+                                            // The dragged meeting is drawn under the pointer.
+                                            .filter(|block| {
+                                                !(own
+                                                    && drag.is_some_and(|drag| {
+                                                        drag.event
+                                                            == panel.events[block.event_index]
+                                                    }))
+                                            })
+                                            .map(|block| {
+                                                self.event_block(
+                                                    block,
+                                                    &panel.events[block.event_index],
+                                                    panel.colors[block.event_index],
+                                                    day.date,
+                                                    send_response,
+                                                    own,
+                                                    cx,
+                                                )
+                                            }),
+                                    )
+                                    .children(
+                                        drag.filter(|drag| {
+                                            // Outside the columns the meeting waits where it was.
+                                            own && drag.target.unwrap_or(drag.origin()).0
+                                                == day.date
+                                        })
+                                        .map(|drag| {
+                                            let minute = drag.target.unwrap_or(drag.origin()).1;
+                                            let block = WeekBlock {
+                                                event_index: 0,
+                                                start_minute: minute,
+                                                end_minute: minute + drag.duration_minutes(),
+                                                lane: 0,
+                                                lanes: 1,
+                                            };
+                                            self.event_block(
+                                                &block,
+                                                &drag.event,
+                                                drag.color,
+                                                day.date,
+                                                send_response,
+                                                own,
+                                                cx,
+                                            )
+                                        }),
+                                    )
                                     .when(today_shown && day.date != today, |column| {
                                         column.child(
                                             div()
@@ -1299,6 +1632,85 @@ impl CalendarView {
                     }))),
             )
     }
+}
+
+fn record_column(
+    columns: &Rc<RefCell<Vec<(NaiveDate, Bounds<Pixels>)>>>,
+    date: NaiveDate,
+) -> impl IntoElement {
+    let columns = columns.clone();
+    canvas(
+        move |bounds, _, _| columns.borrow_mut().push((date, bounds)),
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_full()
+}
+
+fn moved_to(event: &CalendarEvent, start: DateTime<Utc>) -> String {
+    let local = |moment: DateTime<Utc>| moment.with_timezone(&Local);
+    let (from, to) = (local(start), local(start + (event.end - event.start)));
+    format!(
+        "{}, {} - {}",
+        format::weekday_date_label(from.date_naive()),
+        format::clock_label(&from),
+        format::clock_label(&to)
+    )
+}
+
+fn is_occurrence(event: &CalendarEvent) -> bool {
+    event.series || event.series_master_id.is_some()
+}
+
+/// Outlook tells everybody who is invited about the new time. The Teams calendar lists a meeting
+/// without its people, so any online meeting counts.
+fn invites_others(event: &CalendarEvent) -> bool {
+    event.online || !event.attendees.is_empty() || event.response_counts.is_some()
+}
+
+/// A slip of the mouse must not tell others about a new time. An occurrence of a series moves alone
+/// or, when it stays on its day, with the whole series.
+fn ask_what_to_move(
+    calendar: Entity<CalendarState>,
+    event: CalendarEvent,
+    start: DateTime<Utc>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let choice = |id: &'static str, label: &str, series: bool| {
+            let (calendar, event) = (calendar.clone(), event.clone());
+            Button::new(id)
+                .label(tr(label))
+                .on_click(move |_, window, cx| {
+                    calendar.update(cx, |state, cx| {
+                        state.move_calendar_event(&event, start, series, cx)
+                    });
+                    window.close_dialog(cx);
+                })
+        };
+        let cancel = Button::new("calendar-move-cancel")
+            .label(tr("common.cancel"))
+            .on_click(|_, window, cx| window.close_dialog(cx));
+        let series = can_move_series(&event, start)
+            .then(|| choice("calendar-move-series", "calendar.peek.entire_series", true));
+        let label = if is_occurrence(&event) {
+            "calendar.peek.this_occurrence"
+        } else {
+            "calls.meeting.send_update"
+        };
+        let occurrence = choice("calendar-move-occurrence", label, false).primary();
+        alert
+            .title(event_title(&event))
+            .description(moved_to(&event, start))
+            .footer(
+                DialogFooter::new()
+                    .child(cancel)
+                    .children(series)
+                    .child(occurrence),
+            )
+            .on_ok(|_, _, _| false)
+    });
 }
 
 /// One calendar's share of a row; every row uses it, so the columns line up.
@@ -1371,6 +1783,15 @@ fn new_meeting_from_grid(
         .update(cx, |view, cx| view.take_slot_selection(cx))
         .ok()
         .flatten();
+    open_new_meeting_with_selection(picked, state, window, cx);
+}
+
+fn open_new_meeting_with_selection(
+    picked: Option<SlotSelection>,
+    state: Entity<AppState>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     match picked {
         Some(picked) => open_meeting_for(state, picked, window, cx),
         None => open_new_meeting(state, window, cx),
@@ -1508,63 +1929,428 @@ fn scrolls_time(delta: Point<Pixels>) -> bool {
     delta != Point::default() && delta.y.abs() >= delta.x.abs()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuEntry {
+    Open,
+    Duplicate,
+    Chat,
+    Join,
+    CopyJoinInfo,
+    Forward,
+    Delete,
+    Answer,
+    ShowAs,
+    Categorize,
+}
+
+/// The entries of the right-click menu in the order of Teams web, one list per section.
+/// Each one is there when the event details offer it.
+fn menu_sections(event: &CalendarEvent, read_only: bool, categories: bool) -> Vec<Vec<MenuEntry>> {
+    let writable = !event.source.is_read_only();
+    let own_copy = can_change_own_copy(event) && !read_only;
+    let online = event.online && event.join_url.is_some();
+    let duplicate = writable && !read_only && duplicate_copy(event, None).is_some();
+    let answer =
+        writable && event.response != ResponseType::Organizer && event.organizer_name.is_some();
+    [
+        vec![(MenuEntry::Open, true), (MenuEntry::Duplicate, duplicate)],
+        vec![
+            (MenuEntry::Chat, event.thread_id.is_some()),
+            (MenuEntry::Join, online && !event.cancelled),
+            (MenuEntry::CopyJoinInfo, online),
+            (MenuEntry::Forward, can_forward(event)),
+        ],
+        vec![(MenuEntry::Delete, writable && !read_only)],
+        vec![(MenuEntry::Answer, answer)],
+        vec![
+            (MenuEntry::ShowAs, own_copy),
+            (MenuEntry::Categorize, own_copy && categories),
+        ],
+    ]
+    .into_iter()
+    .map(|section| {
+        section
+            .into_iter()
+            .filter_map(|(entry, offered)| offered.then_some(entry))
+            .collect::<Vec<_>>()
+    })
+    .filter(|section| !section.is_empty())
+    .collect()
+}
+
 pub(super) fn event_menu(
     menu: PopupMenu,
     state: &Entity<CalendarState>,
     event: &CalendarEvent,
     send_response: bool,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    let mut menu = menu;
-    if let Some(join_url) = event
-        .join_url
-        .clone()
-        .filter(|_| event.online && !event.cancelled)
-    {
-        let (join_state, subject) = (state.clone(), event.subject.clone());
-        menu = menu.item(
-            PopupMenuItem::new(tr("common.join"))
-                .icon(IconName::Video)
-                .on_click(move |_, _, cx| {
-                    join_state.update(cx, |state, cx| {
-                        state.join_calendar_meeting(Some(&join_url), &subject, cx)
-                    })
-                }),
-        );
-    }
-    if let Some(join_url) = event.join_url.as_deref().filter(|_| event.online) {
-        let info = join_info_text(join_url, event.dial_in.as_ref());
-        menu = menu.item(
-            PopupMenuItem::new(tr("calendar.view.copy_join_info"))
-                .icon(IconName::Copy)
-                .on_click(move |_, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(info.clone()))
-                }),
-        );
-    }
-    if let Some(thread_id) = event.thread_id.clone() {
-        let chat_state = state.clone();
-        menu = menu.item(
-            PopupMenuItem::new(tr("calendar.view.chat_with_participants"))
-                .icon(IconName::MessageSquare)
-                .on_click(move |_, _, cx| {
-                    chat_state.update(cx, |state, cx| {
-                        state.open_meeting_chat(Some(&thread_id), cx)
-                    })
-                }),
-        );
-    }
-    if event.source.is_read_only()
-        || event.response == ResponseType::Organizer
-        || event.organizer_name.is_none()
-    {
+    let calendar = state.read(cx);
+    let Some(app) = calendar.app() else {
         return menu;
+    };
+    let categories = category_choices(&calendar.category_presets, &event.categories);
+    let busy = calendar
+        .calendar_changes_in_flight
+        .contains(&event.object_id);
+    let sections = menu_sections(event, calendar.is_read_only(), !categories.is_empty());
+    let mut menu = menu;
+    for (index, section) in sections.into_iter().enumerate() {
+        if index > 0 {
+            menu = menu.separator();
+        }
+        for entry in section {
+            menu = match entry {
+                MenuEntry::Open => menu.item(open_item(state, event)),
+                MenuEntry::Duplicate => menu.item(duplicate_item(state, &app, event)),
+                MenuEntry::Chat => menu.item(chat_item(state, event)),
+                MenuEntry::Join => menu.item(join_item(state, event)),
+                MenuEntry::CopyJoinInfo => menu.item(copy_join_info_item(event)),
+                MenuEntry::Forward => forward_entry(menu, &app, event, window, cx),
+                MenuEntry::Delete => menu.item(delete_item(state, event)),
+                MenuEntry::Answer => {
+                    rsvp_menu(menu, state, &event.object_id, event.response, send_response)
+                }
+                MenuEntry::ShowAs => show_as_entry(menu, state, event, busy, window, cx),
+                MenuEntry::Categorize => {
+                    categorize_entry(menu, state, event, categories.clone(), busy, window, cx)
+                }
+            };
+        }
     }
-    rsvp_menu(
-        menu.separator(),
-        state,
-        &event.object_id,
-        event.response,
-        send_response,
+    menu
+}
+
+fn open_item(state: &Entity<CalendarState>, event: &CalendarEvent) -> PopupMenuItem {
+    let (state, event) = (state.clone(), event.clone());
+    PopupMenuItem::new(tr("common.open"))
+        .icon(IconName::ExternalLink)
+        .on_click(move |_, window, cx| {
+            open_calendar_event(state.clone(), event.clone(), window, cx);
+        })
+}
+
+fn join_item(state: &Entity<CalendarState>, event: &CalendarEvent) -> PopupMenuItem {
+    let (state, event) = (state.clone(), event.clone());
+    PopupMenuItem::new(tr("common.join"))
+        .icon(IconName::Video)
+        .on_click(move |_, _, cx| {
+            state.update(cx, |state, cx| {
+                state.join_calendar_meeting(event.join_url.as_deref(), &event.subject, cx)
+            })
+        })
+}
+
+fn copy_join_info_item(event: &CalendarEvent) -> PopupMenuItem {
+    let link = event.join_url.as_deref().unwrap_or_default();
+    let info = join_info_text(link, event.dial_in.as_ref());
+    PopupMenuItem::new(tr("calendar.view.copy_join_info"))
+        .icon(IconName::Copy)
+        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(info.clone())))
+}
+
+fn chat_item(state: &Entity<CalendarState>, event: &CalendarEvent) -> PopupMenuItem {
+    let (state, thread_id) = (state.clone(), event.thread_id.clone());
+    PopupMenuItem::new(tr("calendar.view.chat_with_participants"))
+        .icon(IconName::MessageSquare)
+        .on_click(move |_, _, cx| {
+            state.update(cx, |state, cx| {
+                state.open_meeting_chat(thread_id.as_deref(), cx)
+            })
+        })
+}
+
+/// The grid can lack the text and the people of an event, so the copy waits for them.
+fn duplicate_item(
+    state: &Entity<CalendarState>,
+    app: &Entity<AppState>,
+    event: &CalendarEvent,
+) -> PopupMenuItem {
+    let (state, app, event) = (state.clone(), app.clone(), event.clone());
+    PopupMenuItem::new(tr("calendar.actions.duplicate"))
+        .icon(IconName::Copy)
+        .on_click(move |_, window, cx| {
+            let loaded = state.update(cx, |state, cx| {
+                state.enrich_calendar_event(&event.object_id, cx)
+            });
+            let (state, app, event) = (state.clone(), app.clone(), event.clone());
+            window
+                .spawn(cx, async move |cx| {
+                    loaded.await;
+                    cx.update(|window, cx| {
+                        let event = known_details(&event, &state, &app, cx);
+                        let me = app.read(cx).directory.me.as_ref();
+                        let me = me.map(|me| me.display_name.as_str());
+                        if let Some(copy) = duplicate_copy(&event, me) {
+                            open_meeting_copy(app, copy, window, cx);
+                        }
+                    })
+                    .ok();
+                })
+                .detach();
+        })
+}
+
+fn forward_entry(
+    menu: PopupMenu,
+    app: &Entity<AppState>,
+    event: &CalendarEvent,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let forward = {
+        let (app, event) = (app.clone(), event.clone());
+        move |label: &str, series: bool| {
+            let (app, event) = (app.clone(), event.clone());
+            PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                open_forward_meeting(app.clone(), event.clone(), series, window, cx);
+            })
+        }
+    };
+    if event.series_master_id.is_none() {
+        return menu.item(forward("calendar.peek.forward", false).icon(IconName::Forward));
+    }
+    menu.submenu_with_icon(
+        Some(Icon::new(IconName::Forward)),
+        tr("calendar.peek.forward"),
+        window,
+        cx,
+        move |submenu, _, _| {
+            submenu
+                .item(forward("calendar.peek.forward_occurrence", false))
+                .item(forward("calendar.peek.forward_series", true))
+        },
+    )
+}
+
+fn delete_item(state: &Entity<CalendarState>, event: &CalendarEvent) -> PopupMenuItem {
+    let (state, key) = (state.clone(), event.object_id.clone());
+    let label = tr(if cancels_meeting(event) {
+        "calendar.actions.cancel_meeting"
+    } else {
+        "common.delete"
+    });
+    let subject = if event.subject.trim().is_empty() {
+        tr("calendar.peek.no_title")
+    } else {
+        event.subject.clone()
+    };
+    let title = tr_with("calendar.actions.delete_title", &[("title", &subject)]);
+    PopupMenuItem::new(label)
+        .icon(IconName::Trash)
+        .on_click(move |_, window, cx| {
+            confirm_delete(state.clone(), key.clone(), title.clone(), window, cx);
+        })
+}
+
+/// Teams deletes an appointment and cancels a meeting.
+fn cancels_meeting(event: &CalendarEvent) -> bool {
+    event.response == ResponseType::Organizer && !event.cancelled && event.is_meeting()
+}
+
+/// A menu item that changes the user's own copy of the event.
+fn change_item(
+    item: PopupMenuItem,
+    state: &Entity<CalendarState>,
+    event: &CalendarEvent,
+    change: EventChange,
+    busy: bool,
+) -> PopupMenuItem {
+    let (state, event) = (state.clone(), event.clone());
+    item.disabled(busy).on_click(move |_, _, cx| {
+        state.update(cx, |state, cx| {
+            state.change_calendar_event(&event, change.clone(), cx)
+        });
+    })
+}
+
+/// The change replaces the whole list, and the grid can lack categories the event has, so they are
+/// loaded first.
+fn toggle_category_item(
+    item: PopupMenuItem,
+    state: &Entity<CalendarState>,
+    event: &CalendarEvent,
+    name: &str,
+    busy: bool,
+) -> PopupMenuItem {
+    let (state, event, name) = (state.clone(), event.clone(), name.to_owned());
+    item.disabled(busy).on_click(move |_, _, cx| {
+        let loaded = state.update(cx, |state, cx| {
+            state.enrich_calendar_event(&event.object_id, cx)
+        });
+        let (state, event, name) = (state.clone(), event.clone(), name.clone());
+        cx.spawn(async move |cx| {
+            loaded.await;
+            cx.update(|cx| {
+                let Some(app) = state.read(cx).app() else {
+                    return;
+                };
+                let event = known_details(&event, &state, &app, cx);
+                let change = EventChange::Categories(toggled_category(&event.categories, &name));
+                state.update(cx, |state, cx| {
+                    state.change_calendar_event(&event, change, cx)
+                });
+            });
+        })
+        .detach();
+    })
+}
+
+fn category_item(name: &str, color: Option<Hsla>) -> PopupMenuItem {
+    let label = name.to_owned();
+    PopupMenuItem::element(move |_, _| {
+        h_flex()
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .size(px(SWATCH_SIZE))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(color.unwrap_or_else(theme::text_muted)),
+            )
+            .child(label.clone())
+    })
+}
+
+fn filter_item(
+    item: PopupMenuItem,
+    view: &WeakEntity<CalendarView>,
+    chosen: Option<&CalendarFilter>,
+    choice: Option<CalendarFilter>,
+) -> PopupMenuItem {
+    let view = view.clone();
+    item.checked(chosen == choice.as_ref())
+        .on_click(move |_, _, cx| {
+            view.update(cx, |view, cx| view.pick_filter(choice.clone(), cx))
+                .ok();
+        })
+}
+
+fn filter_menu(
+    menu: PopupMenu,
+    view: &WeakEntity<CalendarView>,
+    chosen: Option<&CalendarFilter>,
+    categories: Vec<(String, Option<Hsla>)>,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    use CalendarFilter as Filter;
+    let entry =
+        |label: String, choice| filter_item(PopupMenuItem::new(label), view, chosen, choice);
+    let named = |choice: Filter| (choice.label(), choice);
+    let mut menu = menu
+        .item(entry(tr("calendar.filter.all"), None))
+        .separator()
+        .item(entry(
+            Filter::Appointments.label(),
+            Some(Filter::Appointments),
+        ));
+    let group = |menu: PopupMenu,
+                 title: &str,
+                 entries: Vec<(String, Filter)>,
+                 window: &mut Window,
+                 cx: &mut Context<PopupMenu>| {
+        let (view, chosen) = (view.clone(), chosen.cloned());
+        menu.submenu(tr(title), window, cx, move |submenu, _, _| {
+            entries.iter().fold(submenu, |submenu, (label, choice)| {
+                let item = PopupMenuItem::new(label.clone());
+                submenu.item(filter_item(
+                    item,
+                    &view,
+                    chosen.as_ref(),
+                    Some(choice.clone()),
+                ))
+            })
+        })
+    };
+    let meetings = vec![
+        (tr("calendar.filter.all"), Filter::Meetings),
+        named(Filter::Organizer),
+        named(Filter::Attendee),
+        named(Filter::Canceled),
+    ];
+    menu = group(menu, "calendar.filter.meetings", meetings, window, cx);
+    if !categories.is_empty() {
+        let (view, chosen) = (view.clone(), chosen.cloned());
+        let title = tr("calendar.filter.categories");
+        menu = menu.submenu(title, window, cx, move |submenu, _, _| {
+            categories.iter().fold(submenu, |submenu, (name, color)| {
+                let choice = Some(Filter::Category(name.clone()));
+                let item = category_item(name, *color);
+                submenu.item(filter_item(item, &view, chosen.as_ref(), choice))
+            })
+        });
+    }
+    let show_as = [
+        ShowAs::Free,
+        ShowAs::WorkingElsewhere,
+        ShowAs::Tentative,
+        ShowAs::Busy,
+        ShowAs::OutOfOffice,
+    ];
+    let show_as = show_as.map(|show_as| named(Filter::ShowAs(show_as)));
+    menu = group(menu, "calls.meeting.show_as", show_as.into(), window, cx);
+    let recurrence = vec![named(Filter::Single), named(Filter::Series)];
+    menu = group(menu, "calendar.filter.recurrence", recurrence, window, cx);
+    let privacy = vec![named(Filter::Private), named(Filter::NotPrivate)];
+    group(menu, "calendar.filter.privacy", privacy, window, cx)
+}
+
+fn show_as_entry(
+    menu: PopupMenu,
+    state: &Entity<CalendarState>,
+    event: &CalendarEvent,
+    busy: bool,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let (state, event) = (state.clone(), event.clone());
+    menu.submenu(
+        tr("calls.meeting.show_as"),
+        window,
+        cx,
+        move |submenu, _, _| {
+            ShowAs::ALL.into_iter().fold(submenu, |submenu, show_as| {
+                let item =
+                    PopupMenuItem::new(show_as_label(show_as)).checked(show_as == event.show_as);
+                let change = EventChange::ShowAs(show_as);
+                submenu.item(change_item(item, &state, &event, change, busy))
+            })
+        },
+    )
+}
+
+fn categorize_entry(
+    menu: PopupMenu,
+    state: &Entity<CalendarState>,
+    event: &CalendarEvent,
+    choices: Vec<(String, Option<Hsla>)>,
+    busy: bool,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let (state, event) = (state.clone(), event.clone());
+    menu.submenu_with_icon(
+        Some(Icon::new(IconName::Tag)),
+        tr("calendar.actions.categorize"),
+        window,
+        cx,
+        move |submenu, _, _| {
+            let submenu = choices.iter().fold(submenu, |submenu, (name, color)| {
+                let item = category_item(name, *color).checked(event.categories.contains(name));
+                submenu.item(toggle_category_item(item, &state, &event, name, busy))
+            });
+            if event.categories.is_empty() {
+                return submenu;
+            }
+            let item = PopupMenuItem::new(tr("calendar.actions.clear_categories"));
+            let change = EventChange::Categories(Vec::new());
+            submenu
+                .separator()
+                .item(change_item(item, &state, &event, change, busy))
+        },
     )
 }
 
@@ -1660,18 +2446,20 @@ impl Render for CalendarView {
         let window_width = f32::from(window.viewport_size().width);
         let compact = window_width < COMPACT_HEADER_WIDTH;
         self.selection_in_sight.set(false);
+        self.day_columns.borrow_mut().clear();
         self.sync_follow_from_state(window, cx);
         let state = self.calendar.read(cx);
         let start = state.calendar_start();
         let own_hidden = state.calendar_prefs.own_hidden;
-        let (events, failures) = if own_hidden {
+        let (mut events, failures) = if own_hidden {
             (Vec::new(), Vec::new())
         } else {
             let week = &state.calendar_week;
             (week.events.clone(), week.failures.clone())
         };
-        let send_response = state.rsvp_send_response;
         let loading = state.calendar_week.loading && events.is_empty() && !own_hidden;
+        events.retain(|event| calendar_filter::shows(self.filter.as_ref(), event));
+        let send_response = state.rsvp_send_response;
         let span = state.calendar_week.span;
         let layout = state.calendar_layout();
         let dates = state.calendar_dates();
@@ -1709,6 +2497,7 @@ impl Render for CalendarView {
                 .week(&person.id)
                 .map(|week| week.events.clone())
                 .unwrap_or_default();
+            person_events.retain(|event| calendar_filter::shows(self.filter.as_ref(), event));
             if one_grid {
                 // Only the name tells whose meeting it is.
                 for event in &mut person_events {
@@ -1783,6 +2572,84 @@ impl Render for CalendarView {
         }
         h_flex()
             .debug_selector(|| "shell/islands/calendar".into())
+            .key_context("Calendar")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(|view, _: &CalendarToToday, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.calendar_to_today(cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarPreviousPeriod, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_week(-1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarNextPeriod, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_week(1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarPreviousWeek, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_by_weeks(-1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarNextWeek, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_by_weeks(1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarPreviousMonth, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_by_months(-1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarNextMonth, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar
+                        .update(cx, |state, cx| state.shift_calendar_by_months(1, cx));
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarDayView, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar.update(cx, |state, cx| {
+                        state.set_calendar_span(CalendarSpan::Day, cx)
+                    });
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarWorkWeekView, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar.update(cx, |state, cx| {
+                        state.set_calendar_span(CalendarSpan::WorkWeek, cx)
+                    });
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarWeekView, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar.update(cx, |state, cx| {
+                        state.set_calendar_span(CalendarSpan::Week, cx)
+                    });
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarMonthView, window, cx| {
+                view.run_shortcut(window, cx, |view, _, cx| {
+                    view.calendar.update(cx, |state, cx| {
+                        state.set_calendar_span(CalendarSpan::Month, cx)
+                    });
+                });
+            }))
+            .on_action(cx.listener(|view, _: &CalendarNewEvent, window, cx| {
+                view.run_shortcut(window, cx, |view, window, cx| {
+                    let picked = view.take_slot_selection(cx);
+                    open_new_meeting_with_selection(picked, view.state.clone(), window, cx);
+                });
+            }))
             .flex_1()
             .w_full()
             .min_w_0()
@@ -1815,16 +2682,20 @@ impl Render for CalendarView {
                     .children(meeting_proposal_cards(cx))
                     .map(|calendar| {
                         if span == CalendarSpan::Month {
-                            calendar.child(month_grid(
-                                &self.calendar,
-                                start,
-                                &days,
-                                &events,
-                                &colors,
-                                today,
-                                layout.weekdays(),
-                                send_response,
-                            ))
+                            calendar.child(
+                                month_grid(
+                                    &self.calendar,
+                                    start,
+                                    &days,
+                                    &events,
+                                    &colors,
+                                    today,
+                                    layout.weekdays(),
+                                    send_response,
+                                )
+                                // Focus left on the week grid must stay on a drawn element.
+                                .track_focus(&self.grid_focus),
+                            )
                         } else {
                             let rows = v_flex()
                                 .size_full()
@@ -1870,8 +2741,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::{
-        CALENDAR_NEW_MEETING_TAG, CalendarView, GUTTER_WIDTH, PANEL_DAY_WIDTH, SlotSelection,
-        header_labels, shortened_form, source_label,
+        CALENDAR_FILTER_TAG, CALENDAR_HEADER_TAG, CALENDAR_NEW_MEETING_TAG, CalendarFilter,
+        CalendarView, FILTER_LABEL_WIDTH, GUTTER_WIDTH, PANEL_DAY_WIDTH, SlotSelection,
+        header_labels, menu_sections, shortened_form, source_label,
     };
     use crate::app_state::{AppState, Mode};
     use crate::views::new_meeting_dialog::NEW_MEETING_SEND_TAG;
@@ -1880,8 +2752,8 @@ mod tests {
     use chrono::{Local, TimeZone as _};
     use gpui_kit::component::WindowExt as _;
     use gpui_kit::{
-        AnyWindowHandle, AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext,
-        WindowOptions, point, px, size,
+        AnyWindowHandle, AppContext as _, Entity, Modifiers, MouseButton, TestAppContext,
+        VisualTestContext, WindowOptions, point, px, size,
     };
     use store::Store;
 
@@ -1944,6 +2816,81 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_picked_filter_names_the_button_and_hides_events_until_all(cx: &mut TestAppContext) {
+        const EVENT: &str = "calendar-event/Release review";
+        let (window, view) = open_calendar(cx);
+        let calendar = view.read_with(cx, |view, _| view.calendar.clone());
+        calendar.update(cx, |state, cx| state.open_calendar(cx));
+        cx.run_until_parked();
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let button = visual.debug_bounds(CALENDAR_FILTER_TAG).unwrap();
+        assert!(visual.debug_bounds(EVENT).is_some());
+
+        visual.simulate_click(button.center(), Modifiers::default());
+        visual.simulate_keystrokes("down down enter");
+        visual.run_until_parked();
+        assert_eq!(
+            view.read_with(&visual, |view, _| view.filter.clone()),
+            Some(CalendarFilter::Appointments)
+        );
+        let named = visual.debug_bounds(CALENDAR_FILTER_TAG).unwrap();
+        assert!(named.size.width > button.size.width);
+        assert!(visual.debug_bounds(EVENT).is_none());
+
+        visual.simulate_click(named.center(), Modifiers::default());
+        visual.simulate_keystrokes("down enter");
+        visual.run_until_parked();
+        assert_eq!(view.read_with(&visual, |view, _| view.filter.clone()), None);
+        let cleared = visual.debug_bounds(CALENDAR_FILTER_TAG).unwrap();
+        assert_eq!(cleared.size.width, button.size.width);
+        assert!(visual.debug_bounds(EVENT).is_some());
+    }
+
+    #[gpui_kit::test]
+    fn a_filter_hides_a_colleagues_events_too(cx: &mut TestAppContext) {
+        let (window, view) = open_calendar(cx);
+        show_a_colleague_beside(&view, cx);
+        let calendar = view.read_with(cx, |view, _| view.calendar.clone());
+        let tags = calendar.read_with(cx, |state, _| {
+            let person = &state.people_calendars.list.people[0].id;
+            let week = state.people_calendars.week(person).unwrap();
+            let timed = week.events.iter().filter(|event| !event.all_day);
+            timed
+                .map(|event| &*format!("calendar-event/{}", event.subject).leak())
+                .collect::<Vec<&'static str>>()
+        });
+        let mut visual = VisualTestContext::from_window(window, cx);
+        assert!(!tags.is_empty());
+        assert!(tags.iter().any(|tag| visual.debug_bounds(tag).is_some()));
+        view.update(&mut visual, |view, cx| {
+            view.pick_filter(Some(CalendarFilter::Category("None has it".into())), cx)
+        });
+        visual.run_until_parked();
+        assert!(tags.iter().all(|tag| visual.debug_bounds(tag).is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn a_long_filter_name_stays_inside_the_header(cx: &mut TestAppContext) {
+        let (window, view) = open_calendar(cx);
+        let mut visual = VisualTestContext::from_window(window, cx);
+        // About the narrowest header that still writes the filter's name.
+        visual.simulate_resize(size(px(1100.), px(640.)));
+        visual.run_until_parked();
+        let unnamed = visual.debug_bounds(CALENDAR_FILTER_TAG).unwrap();
+        let name = "A category with a very long name ".repeat(4);
+        view.update(&mut visual, |view, cx| {
+            view.pick_filter(Some(CalendarFilter::Category(name)), cx)
+        });
+        visual.run_until_parked();
+        let named = visual.debug_bounds(CALENDAR_FILTER_TAG).unwrap();
+        let header = visual.debug_bounds(CALENDAR_HEADER_TAG).unwrap();
+        let new_meeting = visual.debug_bounds(CALENDAR_NEW_MEETING_TAG).unwrap();
+        assert!(named.size.width > unnamed.size.width, "the name shows");
+        assert!(named.size.width < unnamed.size.width + px(FILTER_LABEL_WIDTH));
+        assert!(new_meeting.right() <= header.right());
+    }
+
+    #[gpui_kit::test]
     fn the_new_meeting_button_uses_the_picked_block(cx: &mut TestAppContext) {
         let (window, view) = open_calendar(cx);
         let picked = pick_block_in_sight(&view, cx);
@@ -1971,6 +2918,71 @@ mod tests {
             (created[0].start, created[0].end),
             (at(times.start), at(times.end))
         );
+    }
+
+    #[gpui_kit::test]
+    fn dragging_my_meeting_asks_for_the_new_time_and_escape_does_not(cx: &mut TestAppContext) {
+        let (window, view) = open_calendar(cx);
+        let calendar = view.read_with(cx, |view, _| view.calendar.clone());
+        calendar.update(cx, |state, cx| state.open_calendar(cx));
+        cx.run_until_parked();
+        // Following the current time would leave the meeting out of sight late in the day.
+        view.update(cx, |view, cx| {
+            view.follow_now.note_manual_scroll();
+            view.scroll
+                .set_offset(point(px(0.), px(-9. * view.hour_height)));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let release_review = |cx: &mut VisualTestContext| {
+            calendar.read_with(cx, |state, _| {
+                let events = state.calendar_week.events.iter();
+                events
+                    .into_iter()
+                    .find(|event| state.can_move_event(event) && event.subject == "Release review")
+                    .cloned()
+                    .unwrap()
+            })
+        };
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let before = release_review(&mut visual);
+        let (grab, hour) = view.read_with(&visual, |view, _| {
+            let day = before.start.with_timezone(&Local).date_naive();
+            let columns = view.day_columns.borrow();
+            let column = columns.iter().find(|(date, _)| *date == day).unwrap().1;
+            let top = super::minute_of_day(before.start) as f32 / 60. * view.hour_height;
+            (
+                point(column.left() + px(20.), column.top() + px(top + 4.)),
+                px(view.hour_height),
+            )
+        });
+        let to = point(grab.x, grab.y + hour);
+        let above = view.read_with(&visual, |view, _| view.scroll.bounds().top() - px(10.));
+        // Where it is let go, whether Escape was pressed first, and whether it asks to send the
+        // new time to the people invited.
+        let cases = [
+            (to, true, false),
+            (point(px(2.), to.y), false, false),
+            (point(to.x, above), false, false),
+            (to, false, true),
+        ];
+        for (release, escape, asks) in cases {
+            visual.simulate_mouse_down(grab, MouseButton::Left, Modifiers::default());
+            visual.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+            assert!(view.read_with(&visual, |view, _| {
+                view.event_drag.as_ref().is_some_and(|drag| drag.moved)
+            }));
+            if escape {
+                visual.simulate_keystrokes("escape");
+            }
+            visual.simulate_mouse_up(release, MouseButton::Left, Modifiers::default());
+            visual.run_until_parked();
+            assert_eq!(release_review(&mut visual).start, before.start);
+            assert_eq!(
+                visual.update(|window, cx| window.has_active_dialog(cx)),
+                asks
+            );
+        }
     }
 
     #[gpui_kit::test]
@@ -2101,5 +3113,193 @@ mod tests {
         };
         let form = shortened_form(picked, early, chrono_tz::Europe::Rome);
         assert_eq!((form.start, form.end), (time(3, 0), time(3, 15)));
+    }
+
+    #[gpui_kit::test]
+    fn keyboard_shortcuts_switch_views_navigate_and_open_new_meeting(cx: &mut TestAppContext) {
+        use crate::call::week_grid::CalendarSpan;
+
+        cx.update(super::bind_keys);
+        let (window, view) = open_calendar(cx);
+        let mut visual = VisualTestContext::from_window(window, cx);
+        let calendar = view.read_with(&visual, |view, _| view.calendar.clone());
+
+        visual.update(|window, cx| {
+            view.update(cx, |view, cx| view.focus(window, cx));
+        });
+
+        let press = |visual: &mut VisualTestContext, keys: &str| {
+            visual.simulate_keystrokes(keys);
+        };
+        let span_and_start = |visual: &mut VisualTestContext| {
+            calendar.read_with(visual, |state, _| {
+                (state.calendar_week.span, state.calendar_start())
+            })
+        };
+
+        press(&mut visual, "alt-shift-1");
+        assert_eq!(span_and_start(&mut visual).0, CalendarSpan::Day);
+
+        let day_start = span_and_start(&mut visual).1;
+        press(&mut visual, "ctrl-alt-right");
+        assert_eq!(
+            span_and_start(&mut visual).1,
+            day_start + chrono::Duration::days(1)
+        );
+        press(&mut visual, "ctrl-alt-left");
+        assert_eq!(span_and_start(&mut visual).1, day_start);
+
+        press(&mut visual, "alt-down");
+        assert_eq!(
+            span_and_start(&mut visual).1,
+            day_start + chrono::Duration::weeks(1)
+        );
+        press(&mut visual, "alt-up");
+        assert_eq!(span_and_start(&mut visual).1, day_start);
+
+        press(&mut visual, "alt-pagedown");
+        assert_ne!(span_and_start(&mut visual).1, day_start);
+        press(&mut visual, "alt-shift-y");
+        let today = chrono::Local::now().date_naive();
+        assert_eq!(span_and_start(&mut visual).1, today);
+
+        press(&mut visual, "alt-shift-2");
+        assert_eq!(span_and_start(&mut visual).0, CalendarSpan::WorkWeek);
+        press(&mut visual, "alt-shift-3");
+        assert_eq!(span_and_start(&mut visual).0, CalendarSpan::Week);
+        press(&mut visual, "alt-shift-4");
+        assert_eq!(span_and_start(&mut visual).0, CalendarSpan::Month);
+
+        let month_start = span_and_start(&mut visual).1;
+        press(&mut visual, "alt-pagedown");
+        assert_ne!(span_and_start(&mut visual).1, month_start);
+        press(&mut visual, "alt-pageup");
+        assert_eq!(span_and_start(&mut visual).1, month_start);
+
+        press(&mut visual, "alt-n");
+        assert!(visual.update(|window, cx| window.has_active_dialog(cx)));
+
+        // While the dialog is open, calendar shortcuts do not run.
+        press(&mut visual, "alt-shift-1");
+        assert_eq!(span_and_start(&mut visual).0, CalendarSpan::Month);
+    }
+
+    #[test]
+    fn only_a_meeting_with_other_people_is_cancelled() {
+        let person = |name: &str, response| chatsvc::EventAttendee {
+            name: name.into(),
+            address: None,
+            response,
+            required: true,
+        };
+        let appointment = CalendarEvent {
+            organizer_name: Some("Mara Lindqvist".into()),
+            response: super::ResponseType::Organizer,
+            ..Default::default()
+        };
+        let alone = CalendarEvent {
+            attendees: vec![person("Mara Lindqvist", super::ResponseType::NotResponded)],
+            ..appointment.clone()
+        };
+        let meeting = CalendarEvent {
+            attendees: vec![person("Jonas Ortega", super::ResponseType::NotResponded)],
+            ..appointment.clone()
+        };
+        assert!(!super::cancels_meeting(&appointment));
+        assert!(!super::cancels_meeting(&alone));
+        assert!(super::cancels_meeting(&meeting));
+        assert!(super::cancels_meeting(&CalendarEvent {
+            online: true,
+            ..appointment.clone()
+        }));
+        let listed = |online, appointment| CalendarEvent {
+            online,
+            appointment: Some(appointment),
+            ..alone.clone()
+        };
+        assert!(super::cancels_meeting(&listed(false, false)));
+        assert!(!super::cancels_meeting(&listed(true, true)));
+        assert!(!super::cancels_meeting(&CalendarEvent {
+            cancelled: true,
+            ..meeting.clone()
+        }));
+        assert!(!super::cancels_meeting(&CalendarEvent {
+            response: super::ResponseType::Accepted,
+            ..meeting
+        }));
+    }
+
+    #[test]
+    fn the_right_click_menu_offers_what_the_event_details_offer() {
+        use super::MenuEntry::{self, *};
+
+        let sections =
+            |event: &CalendarEvent| -> Vec<Vec<MenuEntry>> { menu_sections(event, false, true) };
+        let start = Local
+            .with_ymd_and_hms(2026, 12, 14, 9, 0, 0)
+            .unwrap()
+            .to_utc();
+        let organized = CalendarEvent {
+            object_id: "meeting".into(),
+            subject: "Standup".into(),
+            start,
+            end: start + chrono::Duration::minutes(30),
+            online: true,
+            join_url: Some("https://teams.microsoft.com/l/meetup-join/1".into()),
+            thread_id: Some("19:meeting@thread.v2".into()),
+            organizer_name: Some("Mara Lindqvist".into()),
+            response: super::ResponseType::Organizer,
+            source: chatsvc::CalendarSource::Outlook,
+            ..Default::default()
+        };
+        assert_eq!(
+            sections(&organized),
+            [
+                vec![Open, Duplicate],
+                vec![Chat, Join, CopyJoinInfo],
+                vec![Delete],
+            ]
+        );
+        let invited = CalendarEvent {
+            response: super::ResponseType::Accepted,
+            ..organized.clone()
+        };
+        assert_eq!(
+            sections(&invited),
+            [
+                vec![Open, Duplicate],
+                vec![Chat, Join, CopyJoinInfo, Forward],
+                vec![Delete],
+                vec![Answer],
+                vec![ShowAs, Categorize],
+            ]
+        );
+        let cancelled = CalendarEvent {
+            cancelled: true,
+            ..invited.clone()
+        };
+        let shown = sections(&cancelled).concat();
+        assert!(
+            !shown.contains(&Join) && !shown.contains(&Forward),
+            "{shown:?}"
+        );
+        let read_only_app = menu_sections(&invited, true, true).concat();
+        for change in [Duplicate, Delete, ShowAs, Categorize] {
+            assert!(
+                !read_only_app.contains(&change),
+                "{change:?} in a read-only app"
+            );
+        }
+        let subscribed = CalendarEvent {
+            source: chatsvc::CalendarSource::Ics,
+            ..invited
+        };
+        let shown = sections(&subscribed).concat();
+        for change in [Duplicate, Delete, Answer, ShowAs, Categorize] {
+            assert!(
+                !shown.contains(&change),
+                "{change:?} on a read-only calendar"
+            );
+        }
     }
 }

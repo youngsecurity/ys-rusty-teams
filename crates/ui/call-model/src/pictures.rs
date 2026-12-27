@@ -57,6 +57,23 @@ impl CallPictures {
             .map(|shown| shown.image.clone())
     }
 
+    /// True if any non-screen video transitioned past [`STALE_AFTER`] between `previous` and
+    /// `now`, so callers can trigger a redraw to clear the stale frame without polling every tick.
+    pub fn has_newly_stale(&self, previous: Instant, now: Instant) -> bool {
+        self.shown.iter().any(|(key, shown)| {
+            *key != VideoKey::Screen
+                && previous.saturating_duration_since(shown.updated) < STALE_AFTER
+                && now.saturating_duration_since(shown.updated) >= STALE_AFTER
+        })
+    }
+
+    /// Pixels of the last picture, also when it is too old to show: a pause does not change the
+    /// shape of a camera.
+    pub fn size(&self, key: &VideoKey) -> Option<(u32, u32)> {
+        let size = self.shown.get(key)?.image.size(0);
+        Some((size.width.0 as u32, size.height.0 as u32))
+    }
+
     pub fn forget(&mut self, key: &VideoKey, cx: &mut App) {
         if let Some(previous) = self.shown.remove(key) {
             cx.drop_image(previous.image, None);

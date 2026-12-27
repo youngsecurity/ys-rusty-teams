@@ -1,4 +1,4 @@
-mod actions;
+pub(crate) mod actions;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,6 +28,7 @@ use crate::i18n::{tr, tr_args};
 use crate::theme::{self, ElevatedSurface as _};
 use crate::views::avatar::person_avatar;
 use crate::views::image_memory::bounded;
+use crate::views::meeting_options_dialog::open_meeting_options;
 use crate::views::new_meeting_dialog::open_edit_meeting;
 use crate::window_corners::WindowCorners as _;
 use crate::{CalendarState, calendar};
@@ -110,9 +111,11 @@ impl EventPeek {
             "calendar peek: open {event_key} preview_chars={opening_preview}"
         ));
         let calendar = calendar(&state, cx);
-        calendar.update(cx, |calendar, cx| {
-            calendar.enrich_calendar_event(&event_key, cx)
-        });
+        calendar
+            .update(cx, |calendar, cx| {
+                calendar.enrich_calendar_event(&event_key, cx)
+            })
+            .detach();
         let message = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("calendar.peek.message_placeholder"))
         });
@@ -207,27 +210,7 @@ impl EventPeek {
     }
 
     fn pull_event(&mut self, cx: &mut Context<Self>) {
-        let key = self.event.object_id.clone();
-        let app = self.state.read(cx);
-        let best = self
-            .calendar
-            .read(cx)
-            .calendar_week
-            .events
-            .iter()
-            .chain(app.calendar_events.iter())
-            .filter(|event| event.object_id == key)
-            .cloned()
-            .reduce(|best, candidate| {
-                if event_detail_score(&candidate) > event_detail_score(&best) {
-                    candidate
-                } else {
-                    best
-                }
-            });
-        if let Some(event) = best {
-            self.event = event;
-        }
+        self.event = known_details(&self.event, &self.calendar, &self.state, cx);
         self.refresh_agenda(cx);
     }
 
@@ -888,6 +871,26 @@ impl EventPeek {
         )
     }
 
+    fn options_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.state.read(cx).mode.read_only {
+            return None;
+        }
+        let target = crate::call::schedule::options_target(&self.event)?;
+        let state = self.state.clone();
+        Some(
+            Button::new("calendar-peek-options")
+                .outline()
+                .label(tr("calls.options.title"))
+                .icon(IconName::Settings)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    // First, because closing gives the focus back to the shell.
+                    this.close(cx);
+                    open_meeting_options(state.clone(), target.clone(), window, cx);
+                }))
+                .into_any_element(),
+        )
+    }
+
     fn join_chat_buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let event = &self.event;
         let can_join = event.online && !event.cancelled && event.join_url.is_some();
@@ -971,6 +974,7 @@ impl EventPeek {
             .child(div().flex_1())
             .children(self.google_action_buttons())
             .children(self.edit_button(cx))
+            .children(self.options_button(cx))
             .children(self.join_chat_buttons(cx))
             .child(self.expand_button(cx))
             .child(
@@ -1072,7 +1076,7 @@ impl EventPeek {
             .event
             .attendees
             .iter()
-            .filter(|attendee| !is_organizer(&self.event, attendee))
+            .filter(|attendee| !self.event.is_organizer(attendee))
             .cloned()
             .collect();
         let (shown, hidden) = attendee_names(&self.organizer_label(), &invited)?;
@@ -1110,7 +1114,7 @@ impl EventPeek {
             .event
             .attendees
             .iter()
-            .filter(|attendee| !is_organizer(&self.event, attendee))
+            .filter(|attendee| !self.event.is_organizer(attendee))
             .collect();
         panel = panel.child(section_heading(tr("calendar.peek.attendees")));
         if let Some(reply) = self.your_reply() {
@@ -1310,7 +1314,7 @@ fn accepted_count(event: &CalendarEvent) -> Option<(u32, u32)> {
     let invited: Vec<&EventAttendee> = event
         .attendees
         .iter()
-        .filter(|attendee| !is_organizer(event, attendee))
+        .filter(|attendee| !event.is_organizer(attendee))
         .collect();
     let (accepted, total) = if invited.is_empty() {
         let counts = event.response_counts.filter(|counts| !counts.is_empty())?;
@@ -1326,18 +1330,6 @@ fn accepted_count(event: &CalendarEvent) -> Option<(u32, u32)> {
         (accepted as u32, invited.len() as u32)
     };
     (total > 0).then_some((accepted, total))
-}
-
-/// Outlook lists the organizer among the attendees, often without the organizer response, so
-/// they are also known by address or, without one, by name.
-fn is_organizer(event: &CalendarEvent, attendee: &EventAttendee) -> bool {
-    if attendee.response == ResponseType::Organizer {
-        return true;
-    }
-    match (&attendee.address, &event.organizer_address) {
-        (Some(address), Some(organizer)) => address.eq_ignore_ascii_case(organizer),
-        _ => event.organizer_name.as_deref() == Some(attendee.name.as_str()),
-    }
 }
 
 /// The first names for the attendee line, organizer first, and how many are left out. The caller
@@ -1388,6 +1380,31 @@ fn copy_join_clipboard(url: &str, dial_in: Option<&DialIn>) -> String {
     } else {
         url.to_owned()
     }
+}
+
+/// The copy of an event that knows most about it. The grid's copy can lack its text and people.
+pub(super) fn known_details(
+    event: &CalendarEvent,
+    calendar: &Entity<CalendarState>,
+    app: &Entity<AppState>,
+    cx: &App,
+) -> CalendarEvent {
+    calendar
+        .read(cx)
+        .calendar_week
+        .events
+        .iter()
+        .chain(app.read(cx).calendar_events.iter())
+        .filter(|known| known.object_id == event.object_id)
+        .reduce(|best, candidate| {
+            if event_detail_score(candidate) > event_detail_score(best) {
+                candidate
+            } else {
+                best
+            }
+        })
+        .unwrap_or(event)
+        .clone()
 }
 
 fn event_detail_score(event: &CalendarEvent) -> u8 {
