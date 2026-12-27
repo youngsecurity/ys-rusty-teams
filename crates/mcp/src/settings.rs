@@ -90,6 +90,10 @@ fn serialize(policy: &AgentPolicy) -> String {
         ("calendar", policy.calendar.to_string()),
         ("transcripts", policy.transcripts.to_string()),
         ("meetings", policy.meetings.to_string()),
+        (
+            "allowed_host",
+            policy.allowed_host.clone().unwrap_or_default(),
+        ),
     ]
     .iter()
     .map(|(key, value)| format!("{key}={value}"))
@@ -114,6 +118,7 @@ fn parse(text: &str) -> AgentPolicy {
             "calendar" => policy.calendar = flag,
             "transcripts" => policy.transcripts = flag,
             "meetings" => policy.meetings = flag,
+            "allowed_host" => policy.allowed_host = crate::policy::normalize_allowed_host(value),
             _ => {}
         }
     }
@@ -141,6 +146,7 @@ mod tests {
             calendar: true,
             transcripts: true,
             meetings: true,
+            allowed_host: Some("teams.example.com".to_owned()),
             granted: BTreeSet::new(),
         };
         assert_eq!(parse(&serialize(&policy)), policy);

@@ -2344,3 +2344,60 @@ async fn an_agent_takes_back_only_a_reaction_the_user_has() {
         }
     );
 }
+
+#[tokio::test]
+async fn the_proxy_host_reaches_mcp_only_and_nothing_like_it_does() {
+    let harness = Harness::start(true).await;
+    let policy = harness.hub.saved_policy();
+    harness.hub.set_policy(AgentPolicy {
+        allowed_host: Some("teams.example.com".to_owned()),
+        ..policy
+    });
+    let hub = harness.hub.clone();
+    let source = Arc::new(FakeSource {
+        store: harness.store.clone(),
+    });
+    let server = mcp::start(hub, source, 0, "proxy-secret".to_owned())
+        .await
+        .expect("server");
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let request = |host: &str, origin: Option<&str>, token: Option<&str>| {
+        let mut request = client
+            .post(format!("http://127.0.0.1:{}/mcp", server.addr.port()))
+            .header("Host", host)
+            .header("Accept", "application/json, text/event-stream")
+            .header("Content-Type", "application/json");
+        if let Some(origin) = origin {
+            request = request.header("Origin", origin);
+        }
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        let body = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"},
+        }});
+        request.body(body.to_string()).send()
+    };
+    let local = format!("127.0.0.1:{}", server.addr.port());
+    let proxy = "teams.example.com";
+    let token = Some("proxy-secret");
+    for (host, origin, token, status) in [
+        (proxy, None, token, 200),
+        (proxy, Some("https://teams.example.com"), token, 200),
+        (&local, None, token, 200),
+        (proxy, None, None, 401),
+        (proxy, None, Some("wrong"), 401),
+        ("teams.example.com.evil.test", None, token, 403),
+        ("evil-teams.example.com", None, token, 403),
+        ("teams.example.com:8443", None, token, 403),
+        (proxy, Some("https://evil.example"), token, 403),
+        (proxy, Some("http://teams.example.com"), token, 403),
+    ] {
+        let answer = request(host, origin, token).await.unwrap();
+        assert_eq!(answer.status(), status, "{host} {origin:?}");
+    }
+
+    server.shutdown().await;
+}

@@ -55,6 +55,7 @@ pub async fn start(
         port: addr.port(),
         token,
         hub: hub.clone(),
+        through_proxy: true,
     };
     let shutdown = CancellationToken::new();
     let mut config = StreamableHttpServerConfig::default()
