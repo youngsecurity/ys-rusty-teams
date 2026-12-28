@@ -11,7 +11,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mcp::install::{InstallReport, InstallState, Location, Target};
-use mcp::{Access, AgentPolicy};
+use mcp::{Access, AgentPolicy, proxy_endpoint_url};
 use state::account_context::TeamsContext;
 
 use crate::active_locale::localized_input;
@@ -610,7 +610,11 @@ impl McpView {
             _ => None,
         }
         .or(reinstall_note);
-        let url = agent_api::endpoint_url(policy.port);
+        // With a proxy host the URL to hand out is the proxy's; the server itself stays on 127.0.0.1.
+        let url = policy
+            .allowed_host
+            .as_deref()
+            .map_or_else(|| agent_api::endpoint_url(policy.port), proxy_endpoint_url);
         let regenerate = small_button("mcp-token-new", tr("settings.mcp.new_token"))
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(api) = agent_api::handle(cx) {

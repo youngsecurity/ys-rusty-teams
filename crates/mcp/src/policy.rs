@@ -144,6 +144,22 @@ pub(crate) fn sensitive(path: &std::path::Path) -> bool {
     })
 }
 
+/// The MCP URL as seen through the proxy host, for the settings page to show and copy. The host
+/// carries no scheme: an IP address is taken as a port proxy on plain `http`, a name as a reverse
+/// proxy that ends TLS.
+pub fn proxy_endpoint_url(host: &str) -> String {
+    let name = host
+        .parse::<axum::http::uri::Authority>()
+        .map(|authority| authority.host().trim_matches(['[', ']']).to_owned())
+        .unwrap_or_default();
+    let scheme = if name.parse::<std::net::IpAddr>().is_ok() {
+        "http"
+    } else {
+        "https"
+    };
+    format!("{scheme}://{host}/mcp")
+}
+
 impl AgentPolicy {
     /// The path comes from the open handle that supplied the bytes. Compare components
     /// so a sibling like "reports-old" cannot match "reports".
@@ -253,6 +269,26 @@ impl AgentPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_proxy_url_is_plain_http_for_an_address_and_https_for_a_name() {
+        assert_eq!(
+            proxy_endpoint_url("10.0.255.25:40615"),
+            "http://10.0.255.25:40615/mcp"
+        );
+        assert_eq!(
+            proxy_endpoint_url("[fd00::25]:40615"),
+            "http://[fd00::25]:40615/mcp"
+        );
+        assert_eq!(
+            proxy_endpoint_url("teams.example.com"),
+            "https://teams.example.com/mcp"
+        );
+        assert_eq!(
+            proxy_endpoint_url("teams.example.com:8443"),
+            "https://teams.example.com:8443/mcp"
+        );
+    }
 
     fn selected(ids: &[&str]) -> Access {
         Access::Selected(ids.iter().map(|id| (*id).to_owned()).collect())
