@@ -425,7 +425,7 @@ settings:
     port_detail_proxy: "此计算机和你的代理可以连接"
     port_in_use: "端口 %{port} 已被其他程序占用。请选择其他端口，然后为每个智能体重新单击“安装”。"
     port_invalid: "请输入 1 到 65535 之间的端口号。更改未保存。"
-    proxy_host_invalid: "请输入单个主机名，不要包含通配符、路径或空格。未保存任何内容。"
+    proxy_host_invalid: "请输入 URL，例如 https://teams.example.com/mcp 或 http://192.168.1.10:40615/mcp。未保存任何内容。"
     removing: "正在移除…"
     review: "发送前审核"
     review_off: "已关闭，智能体会直接以你的身份发送消息和表情回应"

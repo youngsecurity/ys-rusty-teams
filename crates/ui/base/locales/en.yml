@@ -425,7 +425,7 @@ settings:
     port_detail_proxy: "This computer and your proxy can connect"
     port_in_use: "Port %{port} is in use by another program. Pick another port, then press Install again for each agent."
     port_invalid: "Enter a port from 1 to 65535. Nothing was saved."
-    proxy_host_invalid: "Enter a URL such as http://10.0.255.25:40615/mcp. Nothing was saved."
+    proxy_host_invalid: "Enter a URL such as https://teams.example.com/mcp or http://192.168.1.10:40615/mcp. Nothing was saved."
     removing: "Removing..."
     review: "Review before sending"
     review_off: "Off: agents send and react right away, as you"

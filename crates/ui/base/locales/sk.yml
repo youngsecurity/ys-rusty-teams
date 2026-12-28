@@ -425,7 +425,7 @@ settings:
     port_detail_proxy: "Pripojiť sa môže tento počítač a váš proxy"
     port_in_use: "Port %{port} používa iný program. Vyberte iný port a potom pri každom agentovi znova kliknite na Inštalovať."
     port_invalid: "Zadajte port od 1 do 65535. Nič sa neuložilo."
-    proxy_host_invalid: "Zadajte jeden názov hostiteľa bez zástupných znakov, ciest alebo medzier. Nič sa neuložilo."
+    proxy_host_invalid: "Zadajte adresu URL, napríklad https://teams.example.com/mcp alebo http://192.168.1.10:40615/mcp. Nič sa neuložilo."
     removing: "Odstraňuje sa..."
     review: "Kontrola pred odoslaním"
     review_off: "Vypnuté: agenti okamžite odosielajú správy a reagujú vo vašom mene"

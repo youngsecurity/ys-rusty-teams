@@ -425,7 +425,7 @@ settings:
     port_detail_proxy: "이 컴퓨터와 내 프록시만 연결할 수 있습니다"
     port_in_use: "%{port} 포트를 다른 프로그램에서 사용하고 있습니다. 다른 포트를 선택한 다음 각 에이전트에서 설치를 다시 누르세요."
     port_invalid: "1에서 65535 사이의 포트를 입력하세요. 아무것도 저장되지 않았습니다."
-    proxy_host_invalid: "와일드카드, 경로, 공백 없이 하나의 호스트 이름을 입력하세요. 아무것도 저장되지 않았습니다."
+    proxy_host_invalid: "https://teams.example.com/mcp 또는 http://192.168.1.10:40615/mcp 같은 URL을 입력하세요. 아무것도 저장되지 않았습니다."
     removing: "제거 중..."
     review: "보내기 전에 검토"
     review_off: "꺼짐: 에이전트가 내 이름으로 바로 보내고 반응합니다"

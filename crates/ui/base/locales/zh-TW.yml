@@ -425,7 +425,7 @@ settings:
     port_detail_proxy: "此電腦和您的代理可以連線"
     port_in_use: "連接埠 %{port} 已被其他程式佔用。請選擇另一個連接埠，並為每個代理程式重新按一次安裝。"
     port_invalid: "請輸入 1 到 65535 之間的連接埠。尚未儲存任何變更。"
-    proxy_host_invalid: "請輸入單一主機名稱，不要包含萬用字元、路徑或空格。未儲存任何內容。"
+    proxy_host_invalid: "請輸入 URL，例如 https://teams.example.com/mcp 或 http://192.168.1.10:40615/mcp。未儲存任何內容。"
     removing: "正在移除..."
     review: "傳送前先審核"
     review_off: "關閉：代理程式會以您的身分立即傳送訊息與心情回應"
