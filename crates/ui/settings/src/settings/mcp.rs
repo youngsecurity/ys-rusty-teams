@@ -552,7 +552,7 @@ impl McpView {
                 div()
                     .w(px(FIELD_LABEL_WIDTH))
                     .flex_none()
-                    .text_size(px(12.))
+                    .text_size(theme::text_small())
                     .text_color(theme::text_faint())
                     .child("URL"),
             )
@@ -561,7 +561,7 @@ impl McpView {
                     .flex_1()
                     .min_w_0()
                     .font_family(cx.theme().mono_font_family.clone())
-                    .text_size(px(12.))
+                    .text_size(theme::text_small())
                     .child(Input::new(&self.url_input)),
             )
             .child(self.copy_button("mcp-url-copy", Copied::Url, url, cx))

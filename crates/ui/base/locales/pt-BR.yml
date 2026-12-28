@@ -537,7 +537,7 @@ settings:
     port_detail_proxy: "Este computador e o seu proxy podem se conectar"
     port_in_use: "A porta %{port} está em uso por outro programa. Escolha outra porta e pressione Instalar novamente para cada agente."
     port_invalid: "Insira uma porta de 1 a 65535. Nada foi salvo."
-    proxy_host_invalid: "Digite um único nome de host sem curingas, caminhos ou espaços. Nada foi salvo."
+    proxy_host_invalid: "Digite uma URL como https://teams.example.com/mcp ou http://192.168.1.10:40615/mcp. Nada foi salvo."
     removing: "Removendo..."
     organize: "Organizar minha lista de chats"
     organize_detail: "O comando \"teams\" pode fixar, silenciar e ocultar conversas, alterar suas seções, salvar mensagens, e ler e escrever seus rascunhos. Também altera quem você segue e sua discagem rápida. Ninguém mais percebe"

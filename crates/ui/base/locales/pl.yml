@@ -537,7 +537,7 @@ settings:
     port_detail_proxy: "Mogą się łączyć ten komputer i Twoje proxy"
     port_in_use: "Port %{port} jest używany przez inny program. Wybierz inny port, a potem naciśnij Zainstaluj ponownie dla każdego agenta."
     port_invalid: "Wpisz port od 1 do 65535. Nic nie zostało zapisane."
-    proxy_host_invalid: "Wpisz jedną nazwę hosta bez symboli wieloznacznych, ścieżek i spacji. Nic nie zostało zapisane."
+    proxy_host_invalid: "Wpisz adres URL, na przykład https://teams.example.com/mcp lub http://192.168.1.10:40615/mcp. Nic nie zostało zapisane."
     removing: "Usuwanie..."
     organize: "Porządkowanie mojej listy czatów"
     organize_detail: "Polecenie „teams” może przypinać, wyciszać i ukrywać konwersacje, zmieniać sekcje, zapisywać wiadomości oraz odczytywać i zapisywać wersje robocze. Zmienia też, kogo obserwujesz, oraz szybkie wybieranie. Nikt inny tego nie widzi"

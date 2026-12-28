@@ -309,16 +309,16 @@ mod tests {
     #[test]
     fn the_url_field_gives_the_proxy_host_or_none_for_this_computer() {
         assert_eq!(
-            allowed_host_from_url("http://10.0.255.25:40615/mcp", 40615),
-            Ok(Some("10.0.255.25:40615".to_owned()))
+            allowed_host_from_url("http://192.168.1.10:40615/mcp", 40615),
+            Ok(Some("192.168.1.10:40615".to_owned()))
         );
         assert_eq!(
             allowed_host_from_url(" HTTPS://Teams.Example.com/mcp/ ", 40615),
             Ok(Some("teams.example.com".to_owned()))
         );
         assert_eq!(
-            allowed_host_from_url("10.0.255.25:40615", 40615),
-            Ok(Some("10.0.255.25:40615".to_owned()))
+            allowed_host_from_url("192.168.1.10:40615", 40615),
+            Ok(Some("192.168.1.10:40615".to_owned()))
         );
         for local in [
             "",
@@ -329,10 +329,10 @@ mod tests {
         }
         for wrong in [
             // A scheme the field would show differently is refused, not rewritten.
-            "https://10.0.255.25:40615/mcp",
+            "https://192.168.1.10:40615/mcp",
             "http://teams.example.com/mcp",
             "https://127.0.0.1:40615/mcp",
-            "http://10.0.255.25:40615/other",
+            "http://192.168.1.10:40615/other",
             "http://*.example.com/mcp",
             "http://user@host/mcp",
             "http://host:0/mcp",
@@ -344,8 +344,8 @@ mod tests {
     #[test]
     fn the_proxy_url_is_plain_http_for_an_address_and_https_for_a_name() {
         assert_eq!(
-            proxy_endpoint_url("10.0.255.25:40615"),
-            "http://10.0.255.25:40615/mcp"
+            proxy_endpoint_url("192.168.1.10:40615"),
+            "http://192.168.1.10:40615/mcp"
         );
         assert_eq!(
             proxy_endpoint_url("[fd00::25]:40615"),
