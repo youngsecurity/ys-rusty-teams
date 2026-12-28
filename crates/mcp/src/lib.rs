@@ -28,7 +28,8 @@ pub use hub::{
 };
 pub use outcomes::{LISTEN_WINDOW, UnseenOutcome};
 pub use policy::{
-    Access, AgentPolicy, ConversationKind, DEFAULT_PORT, normalize_allowed_host, proxy_endpoint_url,
+    Access, AgentPolicy, ConversationKind, DEFAULT_PORT, allowed_host_from_url,
+    normalize_allowed_host, proxy_endpoint_url,
 };
 pub use remote::{ListedTool, ToolSession};
 pub use server::{ServerError, ServerHandle, start};

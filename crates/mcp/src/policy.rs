@@ -144,6 +144,29 @@ pub(crate) fn sensitive(path: &std::path::Path) -> bool {
     })
 }
 
+/// What the user typed into the URL field: the proxy host it names, `None` when it is this
+/// computer's own address (or empty), or `Err` when it is not an MCP URL.
+pub fn allowed_host_from_url(url: &str, port: u16) -> Result<Option<String>, ()> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Ok(None);
+    }
+    let lower = url.to_ascii_lowercase();
+    let rest = lower
+        .strip_prefix("http://")
+        .or_else(|| lower.strip_prefix("https://"))
+        .unwrap_or(&lower);
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    if !matches!(path, "" | "mcp" | "mcp/") {
+        return Err(());
+    }
+    let host = normalize_allowed_host(authority).ok_or(())?;
+    let local = ["127.0.0.1".to_owned(), "localhost".to_owned()]
+        .iter()
+        .any(|name| host == *name || host == format!("{name}:{port}"));
+    Ok((!local).then_some(host))
+}
+
 /// The MCP URL as seen through the proxy host, for the settings page to show and copy. The host
 /// carries no scheme: an IP address is taken as a port proxy on plain `http`, a name as a reverse
 /// proxy that ends TLS.
@@ -269,6 +292,37 @@ impl AgentPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_url_field_gives_the_proxy_host_or_none_for_this_computer() {
+        assert_eq!(
+            allowed_host_from_url("http://10.0.255.25:40615/mcp", 40615),
+            Ok(Some("10.0.255.25:40615".to_owned()))
+        );
+        assert_eq!(
+            allowed_host_from_url(" HTTPS://Teams.Example.com/mcp/ ", 40615),
+            Ok(Some("teams.example.com".to_owned()))
+        );
+        assert_eq!(
+            allowed_host_from_url("10.0.255.25:40615", 40615),
+            Ok(Some("10.0.255.25:40615".to_owned()))
+        );
+        for local in [
+            "",
+            "http://127.0.0.1:40615/mcp",
+            "http://localhost:40615/mcp",
+        ] {
+            assert_eq!(allowed_host_from_url(local, 40615), Ok(None), "{local}");
+        }
+        for wrong in [
+            "http://10.0.255.25:40615/other",
+            "http://*.example.com/mcp",
+            "http://user@host/mcp",
+            "http://host:0/mcp",
+        ] {
+            assert_eq!(allowed_host_from_url(wrong, 40615), Err(()), "{wrong}");
+        }
+    }
 
     #[test]
     fn the_proxy_url_is_plain_http_for_an_address_and_https_for_a_name() {
