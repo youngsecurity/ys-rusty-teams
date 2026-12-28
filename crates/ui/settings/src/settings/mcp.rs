@@ -318,7 +318,8 @@ impl McpView {
         {
             agent_api::update_policy(cx, |policy| policy.port = port);
             self.refresh_installs(cx);
-            // The URL of this computer names the port.
+            // The URL of this computer names the port. A rejected URL in the field is replaced too.
+            self.url_invalid = false;
             let shown = shown_url(&agent_api::policy(cx));
             self.url_input
                 .update(cx, |input, cx| input.set_value(shown, window, cx));
