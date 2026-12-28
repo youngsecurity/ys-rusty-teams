@@ -11,7 +11,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mcp::install::{InstallReport, InstallState, Location, Target};
-use mcp::{Access, AgentPolicy};
+use mcp::{Access, AgentPolicy, allowed_host_from_url, proxy_endpoint_url};
 use state::account_context::TeamsContext;
 
 use crate::active_locale::localized_input;
@@ -208,6 +208,11 @@ pub struct McpView {
     picker: Option<Scope>,
     port_input: Entity<InputState>,
     port_invalid: bool,
+    folder_invalid: bool,
+    url_input: Entity<InputState>,
+    /// The saved URL the field was last filled with. The policy can change elsewhere.
+    url_shown: String,
+    url_invalid: bool,
     search_input: Entity<InputState>,
     copied: Option<Copied>,
     install_states: Option<Vec<InstallState>>,
@@ -219,14 +224,21 @@ pub struct McpView {
 
 impl McpView {
     pub fn new(app: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let port = agent_api::policy(cx).port;
+        let policy = agent_api::policy(cx);
+        let port = policy.port;
         let port_input = cx.new(|cx| InputState::new(window, cx));
         port_input.update(cx, |input, cx| {
             input.set_value(port.to_string(), window, cx)
         });
+        let url_shown = shown_url(&policy);
+        let url_input = cx.new(|cx| InputState::new(window, cx));
+        url_input.update(cx, |input, cx| {
+            input.set_value(url_shown.clone(), window, cx)
+        });
         let search_input = localized_input(|| tr("common.search"), window, cx);
         let mut subscriptions = vec![
             cx.subscribe_in(&port_input, window, Self::on_port_event),
+            cx.subscribe_in(&url_input, window, Self::on_url_event),
             cx.subscribe_in(&search_input, window, |_, _, event, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     cx.notify();
@@ -234,13 +246,25 @@ impl McpView {
             }),
         ];
         if let Some(api) = agent_api::handle(cx) {
-            subscriptions.push(cx.observe(&api, |_, _, cx| cx.notify()));
+            subscriptions.push(cx.observe_in(&api, window, |this, _, window, cx| {
+                // Another organization's window can change the policy. What is being typed stays.
+                if shown_url(&agent_api::policy(cx)) != this.url_shown
+                    && !this.url_input.read(cx).focus_handle(cx).is_focused(window)
+                {
+                    this.show_url(window, cx);
+                }
+                cx.notify();
+            }));
         }
         let mut view = McpView {
             app,
             picker: None,
             port_input,
             port_invalid: false,
+            folder_invalid: false,
+            url_input,
+            url_shown,
+            url_invalid: false,
             search_input,
             copied: None,
             install_states: None,
@@ -254,11 +278,54 @@ impl McpView {
         view
     }
 
+    /// Fills the URL field with the saved URL.
+    fn show_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.url_invalid = false;
+        self.url_shown = shown_url(&agent_api::policy(cx));
+        let shown = self.url_shown.clone();
+        self.url_input.update(cx, |input, cx| {
+            if input.value().as_ref() != shown.as_str() {
+                input.set_value(shown, window, cx);
+            }
+        });
+    }
+
+    /// The URL field: an address other than this computer's lets requests for it through.
+    fn on_url_event(
+        &mut self,
+        input: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+            return;
+        }
+        let typed = input.read(cx).value().to_string();
+        // Untouched text saves nothing: the policy may have changed since it was filled in.
+        if typed == self.url_shown {
+            self.show_url(window, cx);
+            cx.notify();
+            return;
+        }
+        let policy = agent_api::policy(cx);
+        match allowed_host_from_url(&typed, policy.port) {
+            Ok(host) => {
+                if policy.allowed_host != host {
+                    agent_api::update_policy(cx, |policy| policy.allowed_host = host);
+                }
+                self.show_url(window, cx);
+            }
+            Err(()) => self.url_invalid = true,
+        }
+        cx.notify();
+    }
+
     fn on_port_event(
         &mut self,
         input: &Entity<InputState>,
         event: &InputEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
@@ -278,6 +345,8 @@ impl McpView {
         {
             agent_api::update_policy(cx, |policy| policy.port = port);
             self.refresh_installs(cx);
+            // The URL of this computer names the port. A rejected URL in the field is replaced too.
+            self.show_url(window, cx);
         }
         self.refresh_wsl(cx);
         cx.notify();
@@ -392,6 +461,14 @@ impl McpView {
     }
 }
 
+/// The URL agents use: the proxy's when one is set, otherwise this computer's.
+fn shown_url(policy: &AgentPolicy) -> String {
+    policy
+        .allowed_host
+        .as_deref()
+        .map_or_else(|| agent_api::endpoint_url(policy.port), proxy_endpoint_url)
+}
+
 fn small_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     inert_button(id, label)
         .cursor_pointer()
@@ -428,6 +505,22 @@ fn note_box(content: impl IntoElement, margin_top: f32) -> Div {
         .text_size(theme::text_small())
         .text_color(theme::text_muted())
         .child(div().flex_1().min_w_0().child(content))
+}
+
+/// Keep the warning in sight even when the user removes a folder far down the list.
+pub(super) fn save_warning(cx: &App) -> Option<Div> {
+    agent_api::policy_save_failed(cx).then(|| {
+        note_box(tr("settings.mcp.policy_not_saved"), 0.)
+            .flex_none()
+            .text_color(theme::red_soft())
+            .child(
+                small_button("mcp-retry-save", tr("common.retry")).on_click(|_, _, cx| {
+                    if let Some(api) = agent_api::handle(cx) {
+                        api.update(cx, |api, cx| api.save_policy(cx));
+                    }
+                }),
+            )
+    })
 }
 
 fn masked_token(token: &str) -> String {
@@ -471,6 +564,33 @@ impl Render for McpView {
 }
 
 impl McpView {
+    /// The URL row can be edited: an address other than this computer's is the proxy's.
+    fn url_row(&self, url: String, cx: &mut Context<Self>) -> Div {
+        h_flex()
+            .w_full()
+            .px(px(ROW_INSET))
+            .py(px(6.))
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .w(px(FIELD_LABEL_WIDTH))
+                    .flex_none()
+                    .text_size(theme::text_small())
+                    .text_color(theme::text_faint())
+                    .child("URL"),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .text_size(theme::text_small())
+                    .child(Input::new(&self.url_input)),
+            )
+            .child(self.copy_button("mcp-url-copy", Copied::Url, url, cx))
+    }
+
     fn field_row(&self, label: String, value: String, buttons: Vec<AnyElement>, cx: &App) -> Div {
         h_flex()
             .w_full()
@@ -549,7 +669,7 @@ impl McpView {
             _ => None,
         }
         .or(reinstall_note);
-        let url = agent_api::endpoint_url(policy.port);
+        let url = shown_url(&policy);
         let regenerate = small_button("mcp-token-new", tr("settings.mcp.new_token"))
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(api) = agent_api::handle(cx) {
@@ -589,7 +709,11 @@ impl McpView {
             }))
             .child(control_row(
                 tr("settings.mcp.port"),
-                tr("settings.mcp.port_detail"),
+                tr(if policy.allowed_host.is_some() {
+                    "settings.mcp.port_detail_proxy"
+                } else {
+                    "settings.mcp.port_detail"
+                }),
                 div()
                     .w(px(PORT_WIDTH))
                     .flex_none()
@@ -608,12 +732,17 @@ impl McpView {
             .when(running && self.wsl_unreachable, |tab| {
                 tab.child(wsl_warning())
             })
-            .child(self.field_row(
-                "URL".to_owned(),
-                url.clone(),
-                vec![self.copy_button("mcp-url-copy", Copied::Url, url, cx)],
-                cx,
-            ))
+            .child(self.url_row(url, cx))
+            .when(self.url_invalid, |tab| {
+                tab.child(
+                    div()
+                        .px(px(ROW_INSET))
+                        .pb(px(4.))
+                        .text_size(theme::text_small())
+                        .text_color(theme::red_soft())
+                        .child(tr("settings.mcp.proxy_host_invalid")),
+                )
+            })
             .child(self.field_row(
                 tr("settings.mcp.token"),
                 masked_token(&token),
@@ -890,6 +1019,102 @@ impl McpView {
             )
     }
 
+    fn add_attachment_folder(&mut self, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: None,
+        });
+        let owner = agent_api::handle(cx);
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = receiver.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let folder = cx
+                .background_executor()
+                .spawn(async move { AgentPolicy::attachment_folder(&path) })
+                .await;
+            this.update(cx, |this, cx| {
+                if agent_api::handle(cx) != owner {
+                    return;
+                }
+                this.folder_invalid = folder.is_none();
+                if let Some(folder) = folder {
+                    agent_api::update_policy(cx, |policy| {
+                        policy.attachment_folders.insert(folder);
+                    });
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn attachment_access(&self, policy: &AgentPolicy, cx: &mut Context<Self>) -> Div {
+        let recent = agent_api::recent_attachment_sends(cx);
+        v_flex()
+            .w_full()
+            .child(
+                toggle_row(
+                    "mcp-local-attachments",
+                    tr("settings.mcp.local_attachments"),
+                    tr("settings.mcp.local_warning"),
+                    theme::amber(),
+                    policy.send_local_attachments,
+                )
+                .on_click(cx.listener(|_, _, _, cx| {
+                    agent_api::update_policy(cx, |p| {
+                        p.send_local_attachments = !p.send_local_attachments
+                    });
+                })),
+            )
+            .when(
+                policy.send_local_attachments || !policy.attachment_folders.is_empty(),
+                |column| {
+                    column
+                        .child(control_row(
+                            tr("settings.mcp.allowed_folders"),
+                            tr("settings.mcp.folder_rules"),
+                            small_button("mcp-add-folder", tr("settings.mcp.add_folder")).on_click(
+                                cx.listener(|this, _, _, cx| this.add_attachment_folder(cx)),
+                            ),
+                        ))
+                        .when(self.folder_invalid, |column| {
+                            column.child(note_box(tr("settings.mcp.invalid_folder"), 0.))
+                        })
+                        .children(policy.attachment_folders.iter().enumerate().map(
+                            |(index, path)| {
+                                let folder = path.clone();
+                                control_row(
+                                    path.clone(),
+                                    "",
+                                    small_button(("mcp-remove-folder", index), tr("common.remove"))
+                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                            agent_api::update_policy(cx, |p| {
+                                                p.attachment_folders.remove(&folder);
+                                            });
+                                        })),
+                                )
+                            },
+                        ))
+                },
+            )
+            .when(!recent.is_empty(), |column| {
+                column
+                    .child(caption(tr("settings.mcp.recent_sends")))
+                    .children(recent.into_iter().map(|(writer, paths)| {
+                        // The number of a connection tells the user nothing.
+                        let session = (!writer.starts_with("connection:")).then_some(writer);
+                        note_box(v_flex().children(session).children(paths), 0.)
+                    }))
+            })
+    }
+
     fn access_tab(&self, cx: &mut Context<Self>) -> Div {
         let policy = agent_api::policy(cx);
         let titles: HashMap<String, String> = candidates_from(self.app.read(cx))
@@ -1054,6 +1279,15 @@ impl McpView {
                                 }))
                                 .into_any_element()
                         };
+                        if id == "mcp-review" {
+                            return Some(
+                                v_flex()
+                                    .w_full()
+                                    .child(row)
+                                    .child(self.attachment_access(&policy, cx))
+                                    .into_any_element(),
+                            );
+                        }
                         Some(row)
                     }),
             )
@@ -1141,5 +1375,89 @@ impl McpView {
             .map(|(index, target)| self.install_row(index, target, cx))
             .collect();
         v_flex().w_full().children(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui_kit::component::input::InputEvent;
+    use gpui_kit::{AppContext as _, TestAppContext, WindowOptions};
+    use store::Store;
+
+    use super::McpView;
+    use crate::agent_api;
+    use crate::app_state::{AppState, Mode};
+
+    #[gpui_kit::test]
+    fn the_url_field_follows_a_policy_changed_elsewhere(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        // The demo's agent server answers from the network thread.
+        cx.executor().allow_parking();
+        cx.update(|cx| agent_api::init(store.clone(), true, cx));
+        let (window, view) = cx.update(|cx| {
+            let app = cx.new(|_| {
+                let mode = Mode {
+                    demo: true,
+                    ..Default::default()
+                };
+                AppState::new(store, mode)
+            });
+            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                cx.new(|cx| McpView::new(app, window, cx))
+            })
+            .unwrap()
+        });
+        cx.run_until_parked();
+        let set_host = |host: &str, cx: &mut TestAppContext| {
+            let host = host.to_owned();
+            cx.update(|cx| {
+                agent_api::update_policy(cx, |policy| policy.allowed_host = Some(host));
+            });
+        };
+
+        // Another organization's window saves a host: the field shows it.
+        set_host("teams.example.com", cx);
+        cx.run_until_parked();
+        cx.update_window(window.into(), |_, window, cx| {
+            view.update(cx, |view, cx| {
+                let input = view.url_input.clone();
+                assert_eq!(
+                    input.read(cx).value().as_ref(),
+                    "https://teams.example.com/mcp"
+                );
+                // Leaving the field with a text that was not touched saves nothing.
+                input.update(cx, |input, cx| input.focus(window, cx));
+            });
+        })
+        .unwrap();
+        set_host("other.example.com", cx);
+        cx.run_until_parked();
+        cx.update_window(window.into(), |_, window, cx| {
+            view.update(cx, |view, cx| {
+                let input = view.url_input.clone();
+                view.on_url_event(&input, &InputEvent::Blur, window, cx);
+                assert_eq!(
+                    agent_api::policy(cx).allowed_host.as_deref(),
+                    Some("other.example.com")
+                );
+                assert_eq!(
+                    input.read(cx).value().as_ref(),
+                    "https://other.example.com/mcp"
+                );
+                // A typed URL is saved.
+                input.update(cx, |input, cx| {
+                    input.set_value("https://third.example.com/mcp", window, cx)
+                });
+                view.on_url_event(&input, &InputEvent::Blur, window, cx);
+                assert_eq!(
+                    agent_api::policy(cx).allowed_host.as_deref(),
+                    Some("third.example.com")
+                );
+            });
+        })
+        .unwrap();
     }
 }

@@ -74,7 +74,7 @@ struct Host {
 }
 
 fn describe_browser_error(error: &browser::BrowserError) -> String {
-    use crate::i18n::tr_with;
+    use crate::i18n::{tr, tr_with};
     use browser::BrowserError;
     let number = |value: &dyn std::fmt::Display| value.to_string();
     match error {
@@ -108,6 +108,7 @@ fn describe_browser_error(error: &browser::BrowserError) -> String {
         BrowserError::SessionTaken(port) => {
             tr_with("errors.browser.session_taken", &[("port", &number(port))])
         }
+        BrowserError::NoWindow => tr("errors.browser.no_window"),
         BrowserError::Http(detail) => tr_with("errors.browser.http", &[("error", detail)]),
         BrowserError::Cdp(detail) => tr_with("errors.browser.devtools", &[("error", detail)]),
         BrowserError::Parse(detail) => tr_with("errors.browser.parse", &[("error", detail)]),
@@ -547,7 +548,11 @@ impl BrowserHost {
 
     /// The work or personal Teams Free browser, with account- and context-scoped profile names.
     /// Personal opens `teams.live.com` and never parks: it has no MSAL cache to check (ADR 0031).
-    pub fn start(&self, store: Arc<store::Store>) -> Arc<dyn session::Transport> {
+    pub fn start(
+        &self,
+        store: Arc<store::Store>,
+        cached_user: session::ExpectedUser,
+    ) -> Arc<dyn session::Transport> {
         let (account, context) = (&self.0.account, self.0.context);
         let personal = context == TeamsContext::Personal;
         let candidates = account.port_candidates(browser::DEFAULT_PORT);
@@ -730,6 +735,8 @@ impl BrowserHost {
         if browser.bidi().is_none() && !personal {
             let host = self.clone();
             let on_guest_tenant = move || host.guest_session_tenant().is_some();
+            #[cfg(target_os = "macos")]
+            crate::mac_open_browser::spawn(browser.clone());
             linux_park::spawn(park.clone(), browser.clone(), endpoint, on_guest_tenant);
         }
         if !personal {
@@ -744,6 +751,7 @@ impl BrowserHost {
             headless_notify,
             park,
             expected_personal_account,
+            (!personal).then_some(cached_user),
         ))
     }
 
@@ -1506,6 +1514,7 @@ struct LinuxTransport {
     headless_notify: Arc<Notify>,
     park: Arc<ParkClock>,
     expected_personal_account: Option<String>,
+    expected_user: Option<session::ExpectedUser>,
 }
 
 impl LinuxTransport {
@@ -1516,6 +1525,7 @@ impl LinuxTransport {
         headless_notify: Arc<Notify>,
         park: Arc<ParkClock>,
         expected_personal_account: Option<String>,
+        expected_user: Option<session::ExpectedUser>,
     ) -> Self {
         LinuxTransport {
             inner: browser::session_transport(&browser, endpoint),
@@ -1524,6 +1534,7 @@ impl LinuxTransport {
             headless_notify,
             park,
             expected_personal_account,
+            expected_user,
         }
     }
 
@@ -1573,6 +1584,10 @@ impl LinuxTransport {
 }
 
 impl session::Transport for LinuxTransport {
+    fn expected_user(&self) -> Option<String> {
+        self.expected_user.as_ref().and_then(|user| user())
+    }
+
     fn supports_cdp(&self) -> bool {
         self.inner.supports_cdp()
     }

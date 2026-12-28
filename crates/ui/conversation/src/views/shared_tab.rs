@@ -5,7 +5,7 @@ use chrono::{Local, Offset as _};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
-    Disableable as _,
+    Disableable as _, Side,
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
     h_flex,
@@ -20,6 +20,8 @@ use teams_core::DriveEntry;
 use super::drive_entry::{BADGE_SIZE, entry_badge, modified_text};
 use super::file_badge::file_badge;
 use super::widgets::{icon, menu_icon};
+use app_base::office_files::OfficeFile;
+
 use crate::channel_files::{
     LibraryPath, LibrarySort, LibrarySortField, MessageFilter, SharedContent, SharedItem,
     grouped_items, size_label, visible_library_indices,
@@ -63,16 +65,24 @@ pub enum SharedCommand {
     DownloadFolder(usize, u64),
     CopyLink(usize, u64),
     Rename(usize, u64),
+    FolderColor(usize, u64, u8),
+    Move(usize, u64),
+    Copy(usize, u64),
     Delete(usize, u64),
     SelectFile(usize, bool, u64),
     SelectAllFiles(bool, u64),
     CopySelectedLinks(u64),
     DownloadSelected(u64),
+    MoveSelected(u64),
+    CopySelected(u64),
     DeleteSelected(u64),
     CancelBulkDelete(u64),
     Retry,
     ToggleNewFolder,
-    Upload,
+    NewDocument(OfficeFile),
+    NewLink,
+    UploadFiles,
+    UploadFolder,
     OpenSharePoint,
     OpenItem(usize),
     JumpToPost(usize),
@@ -93,6 +103,8 @@ pub struct LibraryView<'a> {
     pub selected: &'a BTreeSet<usize>,
     pub can_download_selected: bool,
     pub folder_archive_available: bool,
+    pub can_move_selected: bool,
+    pub can_copy_selected: bool,
     pub can_delete_selected: bool,
     pub bulk_delete_operation: Option<u64>,
     pub query: &'a str,
@@ -175,6 +187,66 @@ fn switch(scope: SharedScope, run: &SharedRun) -> Div {
             SharedCommand::Scope(SharedScope::Messages),
             run,
         ))
+}
+
+fn new_button(run: &SharedRun) -> impl IntoElement {
+    let run = run.clone();
+    Button::new("library-new")
+        .ghost()
+        .compact()
+        .icon(IconName::Plus)
+        .label(tr("shared_tab.new_document"))
+        .tab_stop(true)
+        .dropdown_menu(move |popup, _, _| {
+            let item = |label: &str, command| {
+                let run = run.clone();
+                PopupMenuItem::new(tr(label))
+                    .on_click(move |_, window, cx| run(command, window, cx))
+            };
+            popup
+                .item(item(
+                    "shared_tab.upload_folder",
+                    SharedCommand::ToggleNewFolder,
+                ))
+                .item(item(
+                    "shared_tab.new_word",
+                    SharedCommand::NewDocument(OfficeFile::Word),
+                ))
+                .item(item(
+                    "shared_tab.new_excel",
+                    SharedCommand::NewDocument(OfficeFile::Excel),
+                ))
+                .item(item(
+                    "shared_tab.new_powerpoint",
+                    SharedCommand::NewDocument(OfficeFile::PowerPoint),
+                ))
+                .item(item("shared_tab.new_link", SharedCommand::NewLink))
+        })
+}
+
+fn upload_button(run: &SharedRun) -> impl IntoElement {
+    let run = run.clone();
+    Button::new("library-upload")
+        .ghost()
+        .compact()
+        .icon(IconName::Upload)
+        .label(tr("common.upload"))
+        .tab_stop(true)
+        .dropdown_menu(move |popup, _, _| {
+            let item = |label, command| {
+                let run = run.clone();
+                PopupMenuItem::new(label).on_click(move |_, window, cx| run(command, window, cx))
+            };
+            popup
+                .item(item(
+                    tr("shared_tab.filter_files"),
+                    SharedCommand::UploadFiles,
+                ))
+                .item(item(
+                    tr("shared_tab.upload_folder"),
+                    SharedCommand::UploadFolder,
+                ))
+        })
 }
 
 fn tool_button(
@@ -328,14 +400,17 @@ fn column_header(
         .child(column(Some(SIZE_WIDTH)).child(title(LibrarySortField::Size)))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn library_row_menu(
     popup: PopupMenu,
-    folder: bool,
+    folder: Option<Option<u8>>,
     folder_archive: bool,
     index: usize,
     generation: u64,
     mutation_generation: Option<u64>,
     run: &SharedRun,
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
     let item = |label: String, glyph: IconName, command: SharedCommand| {
         let run = run.clone();
@@ -348,13 +423,13 @@ fn library_row_menu(
         IconName::ExternalLink,
         SharedCommand::OpenInBrowser(index, generation),
     ));
-    let popup = if folder && folder_archive {
+    let popup = if folder.is_some() && folder_archive {
         popup.item(item(
             tr("shared_tab.folder_archive_download"),
             IconName::Download,
             SharedCommand::DownloadFolder(index, generation),
         ))
-    } else if folder {
+    } else if folder.is_some() {
         popup
     } else {
         popup.item(item(
@@ -369,21 +444,89 @@ fn library_row_menu(
         SharedCommand::CopyLink(index, generation),
     ));
     if let Some(generation) = mutation_generation {
-        popup
+        let popup = popup
+            .item(item(
+                tr("shared_tab.copy_to"),
+                IconName::Copy,
+                SharedCommand::Copy(index, generation),
+            ))
+            .item(item(
+                tr("shared_tab.move_to"),
+                IconName::ArrowRight,
+                SharedCommand::Move(index, generation),
+            ))
             .item(item(
                 tr("shared_tab.rename"),
                 IconName::Pencil,
                 SharedCommand::Rename(index, generation),
-            ))
-            .item(item(
-                tr("common.delete"),
-                IconName::Trash,
-                SharedCommand::Delete(index, generation),
-            ))
+            ));
+        let popup = match folder {
+            Some(current) => {
+                let run = run.clone();
+                popup.submenu_with_icon(
+                    Some(menu_icon(IconName::Palette)),
+                    tr("shared_tab.folder_color"),
+                    window,
+                    cx,
+                    move |submenu, _, _| {
+                        folder_color_items(submenu, current, &run, move |color| {
+                            SharedCommand::FolderColor(index, generation, color)
+                        })
+                    },
+                )
+            }
+            None => popup,
+        };
+        popup.item(item(
+            tr("common.delete"),
+            IconName::Trash,
+            SharedCommand::Delete(index, generation),
+        ))
     } else {
         popup
     }
 }
+
+fn folder_color_items(
+    menu: PopupMenu,
+    current: Option<u8>,
+    run: &SharedRun,
+    command: impl Fn(u8) -> SharedCommand,
+) -> PopupMenu {
+    (0u8..)
+        .zip(FOLDER_COLORS.iter().zip(FOLDER_COLOR_NAMES))
+        .fold(
+            menu.check_side(Side::Right),
+            |menu, (index, (rgb, name))| {
+                let (run, command) = (run.clone(), command(index));
+                menu.item(
+                    PopupMenuItem::new(tr(name))
+                        .icon(menu_icon(IconName::Folder).text_color(theme::color(*rgb)))
+                        .checked(current == Some(index))
+                        .on_click(move |_, window, cx| run(command, window, cx)),
+                )
+            },
+        )
+}
+
+const FOLDER_COLOR_NAMES: [&str; 16] = [
+    "shared_tab.color_yellow",
+    "shared_tab.color_red",
+    "shared_tab.color_orange",
+    "shared_tab.color_green",
+    "shared_tab.color_teal",
+    "shared_tab.color_blue",
+    "shared_tab.color_purple",
+    "shared_tab.color_pink",
+    "shared_tab.color_gray",
+    "shared_tab.color_light_red",
+    "shared_tab.color_light_orange",
+    "shared_tab.color_light_green",
+    "shared_tab.color_light_teal",
+    "shared_tab.color_light_blue",
+    "shared_tab.color_light_purple",
+    "shared_tab.color_light_pink",
+];
 
 const FOLDER_COLORS: [u32; 16] = [
     0xffce3c, 0xe73e29, 0xee7110, 0x3f9f4a, 0x27938e, 0x1e84d0, 0x9a61c7, 0xcc53b4, 0xb0b7ba,
@@ -448,6 +591,7 @@ fn entry_row(
     run: &SharedRun,
 ) -> impl IntoElement {
     let folder = entry.is_folder();
+    let folder_color = folder.then_some(entry.folder_color);
     let select = run.clone();
     let (open_run, menu_run, more_run) = (run.clone(), run.clone(), run.clone());
     let name = h_flex()
@@ -514,15 +658,17 @@ fn entry_row(
                         .tooltip(tr("card.more_actions"))
                         .accessibility_label(format!("{}: {}", tr("card.more_actions"), entry.name))
                         .tab_stop(true)
-                        .dropdown_menu(move |popup, _, _| {
+                        .dropdown_menu(move |popup, window, cx| {
                             library_row_menu(
                                 popup,
-                                folder,
+                                folder_color,
                                 folder_archive,
                                 index,
                                 generation,
                                 mutation_generation,
                                 &more_run,
+                                window,
+                                cx,
                             )
                         }),
                 ),
@@ -530,15 +676,17 @@ fn entry_row(
         .child(column(Some(MODIFIED_WIDTH)).child(modified_text(entry)))
         .child(column(Some(MODIFIED_BY_WIDTH)).child(entry.modified_by.clone().unwrap_or_default()))
         .child(column(Some(SIZE_WIDTH)).child(size_label(entry)))
-        .context_menu(move |popup, _, _| {
+        .context_menu(move |popup, window, cx| {
             library_row_menu(
                 popup,
-                folder,
+                folder_color,
                 folder_archive,
                 index,
                 generation,
                 mutation_generation,
                 &menu_run,
+                window,
+                cx,
             )
         })
 }
@@ -791,6 +939,8 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
         if !view.selected.is_empty() {
             let copy = run.clone();
             let download = run.clone();
+            let move_selected = run.clone();
+            let copy_selected = run.clone();
             let delete = run.clone();
             let generation = view.generation;
             let can_copy = view.selected.iter().all(|&index| {
@@ -840,6 +990,38 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
                         }),
                 )
                 .child(
+                    Button::new("library-move-selected")
+                        .ghost()
+                        .compact()
+                        .icon(IconName::ArrowRight)
+                        .label(format!(
+                            "{} ({})",
+                            tr("shared_tab.move_to"),
+                            view.selected.len()
+                        ))
+                        .disabled(!view.can_move_selected)
+                        .tab_stop(true)
+                        .on_click(move |_, window, cx| {
+                            move_selected(SharedCommand::MoveSelected(generation), window, cx)
+                        }),
+                )
+                .child(
+                    Button::new("library-copy-selected")
+                        .ghost()
+                        .compact()
+                        .icon(IconName::Copy)
+                        .label(format!(
+                            "{} ({})",
+                            tr("shared_tab.copy_to"),
+                            view.selected.len()
+                        ))
+                        .disabled(!view.can_copy_selected)
+                        .tab_stop(true)
+                        .on_click(move |_, window, cx| {
+                            copy_selected(SharedCommand::CopySelected(generation), window, cx)
+                        }),
+                )
+                .child(
                     Button::new("library-delete-selected")
                         .ghost()
                         .compact()
@@ -876,24 +1058,8 @@ pub fn render_library(view: LibraryView, run: &SharedRun) -> AnyElement {
             .gap(px(4.))
             .items_center()
             .child(crumb_trail(path, run))
-            .when(view.can_write, |bar| {
-                bar.child(tool_button(
-                    "library-new-folder",
-                    tr("shared_tab.new_folder"),
-                    IconName::Plus,
-                    SharedCommand::ToggleNewFolder,
-                    run,
-                ))
-            })
-            .when(view.can_write, |bar| {
-                bar.child(tool_button(
-                    "library-upload",
-                    tr("common.upload"),
-                    IconName::Upload,
-                    SharedCommand::Upload,
-                    run,
-                ))
-            })
+            .when(view.can_write, |bar| bar.child(new_button(run)))
+            .when(view.can_write, |bar| bar.child(upload_button(run)))
             .when_some(view.bulk_delete_operation, |bar, operation| {
                 bar.child(tool_button(
                     "library-cancel-bulk-delete-running",
@@ -1412,8 +1578,18 @@ mod tests {
     fn library_more_actions_rename_is_keyboard_reachable(cx: &mut TestAppContext) {
         keyboard_menu_command(
             cx,
-            "down down down enter",
+            "down down down down down enter",
             SharedCommand::Rename(0, 42),
+            false,
+        );
+    }
+
+    #[gpui_kit::test]
+    fn library_more_actions_folder_color_is_keyboard_reachable(cx: &mut TestAppContext) {
+        keyboard_menu_command(
+            cx,
+            "down down down down down down left down enter",
+            SharedCommand::FolderColor(0, 42, 1),
             false,
         );
     }
@@ -1422,11 +1598,28 @@ mod tests {
     fn library_more_actions_delete_is_keyboard_reachable(cx: &mut TestAppContext) {
         keyboard_menu_command(
             cx,
-            "down down down down enter",
+            "down down down down down down down enter",
             SharedCommand::Delete(0, 42),
             false,
         );
     }
+
+    #[gpui_kit::test]
+    fn library_more_actions_copy_and_move_are_keyboard_reachable(cx: &mut TestAppContext) {
+        keyboard_menu_command(
+            cx,
+            "down down down enter",
+            SharedCommand::Copy(0, 42),
+            false,
+        );
+        keyboard_menu_command(
+            cx,
+            "down down down down enter",
+            SharedCommand::Move(0, 42),
+            false,
+        );
+    }
+
     #[gpui_kit::test]
     fn library_more_actions_folder_zip_is_keyboard_reachable(cx: &mut TestAppContext) {
         keyboard_menu_command(
