@@ -809,6 +809,7 @@ impl ConversationView {
             files: Vec::new(),
             link_preview: None,
             importance: Default::default(),
+            share_in_main: false,
         };
         self.show_main_composer(cx);
         self.composer
@@ -847,6 +848,7 @@ impl ConversationView {
             files: Vec::new(),
             link_preview: None,
             importance: Default::default(),
+            share_in_main: false,
         })
     }
 
@@ -863,7 +865,10 @@ impl ConversationView {
             .iter()
             .flat_map(Row::messages)
             .filter(|message| {
-                message.own && !message.deleted && !message.key.starts_with(PENDING_KEY_PREFIX)
+                message.own
+                    && !message.deleted
+                    && message.voice_notes.is_empty()
+                    && !message.key.starts_with(PENDING_KEY_PREFIX)
             })
             .max_by_key(|message| message.created_at)
             .map(|message| message.key.clone());

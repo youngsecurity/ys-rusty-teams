@@ -13,6 +13,7 @@ docs/design/islands/*
 !docs/build-windows.md
 !docs/fork-releases.md
 !docs/macos-smoke.md
+!docs/settings-file.md
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/*.png

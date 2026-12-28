@@ -139,6 +139,23 @@ impl<R: Remote> SyncEngine<R> {
                     kept_target_draft: chat.kept_target_draft,
                 });
             }
+            (Conversation::Chat, Some(root_id)) => {
+                let sent = self
+                    .send_via_chatsvc(
+                        &ConversationRef::channel_reply(conversation_id, root_id),
+                        Some(root_id),
+                        &html,
+                        &mentions,
+                        extras,
+                        &[],
+                    )
+                    .await?;
+                let record = self.cache_sent(conversation_id, &sent.message, &sent.html, extras)?;
+                return Ok(SentMessage {
+                    record,
+                    kept_target_draft: false,
+                });
+            }
             (Conversation::Channel { team_id }, Some(root_id)) => {
                 self.remote
                     .reply_to_channel_message(
@@ -150,9 +167,6 @@ impl<R: Remote> SyncEngine<R> {
                         extras,
                     )
                     .await?
-            }
-            (Conversation::Chat, Some(_)) => {
-                return Err(Error::Unsupported("a thread reply in a chat"));
             }
             (Conversation::Channel { .. }, None) => {
                 return Err(Error::Unsupported(
@@ -167,7 +181,7 @@ impl<R: Remote> SyncEngine<R> {
         })
     }
 
-    fn unconfirmed_chat(&self, conversation_id: &str) -> Result<bool> {
+    pub(crate) fn unconfirmed_chat(&self, conversation_id: &str) -> Result<bool> {
         // A local draft has a creation timestamp too.
         Ok(self.store.sync_state(conversation_id)?.is_none()
             && self.store.message_count(conversation_id)? == 0
@@ -213,7 +227,7 @@ impl<R: Remote> SyncEngine<R> {
             .ok_or(error)
     }
 
-    async fn ensure_one_on_one_for_send(
+    pub(crate) async fn ensure_one_on_one_for_send(
         &self,
         conversation_id: &str,
     ) -> Result<Option<RecoveredChat>> {
@@ -312,7 +326,14 @@ impl<R: Remote> SyncEngine<R> {
         let mut known = self.store.messages_by_id(conversation_id, &ids)?;
         let quoted: Vec<_> = ids.iter().map(|id| (id, known.remove(id))).collect();
         let (chatsvc_conversation, root_id) = match &conversation {
-            Conversation::Chat => (ConversationRef::chat(conversation_id), None),
+            // A chat with threads: the box says whether the answer goes into the thread.
+            Conversation::Chat => match expected_root {
+                Some(root_id) => (
+                    ConversationRef::channel_reply(conversation_id, root_id),
+                    Some(root_id.to_owned()),
+                ),
+                None => (ConversationRef::chat(conversation_id), None),
+            },
             Conversation::Channel { .. } => {
                 let mut roots = quoted.iter().map(|(id, record)| {
                     record
@@ -365,9 +386,16 @@ impl<R: Remote> SyncEngine<R> {
                     .await?
             }
             _ => {
-                self.send_via_chatsvc(&chatsvc_conversation, None, &html, &mentions, extras, &[])
-                    .await?
-                    .message
+                self.send_via_chatsvc(
+                    &chatsvc_conversation,
+                    root_id.as_deref(),
+                    &html,
+                    &mentions,
+                    extras,
+                    &[],
+                )
+                .await?
+                .message
             }
         };
         self.cache_sent(conversation_id, &sent, &html, extras)
@@ -375,7 +403,7 @@ impl<R: Remote> SyncEngine<R> {
 
     /// Own and not deleted. Chat messages, channel posts and channel replies alike.
     pub fn can_edit(&self, record: &MessageRecord) -> bool {
-        self.is_own(record)
+        crate::stored::can_edit(record, &self.my_stored_id())
     }
 
     pub fn can_delete(&self, record: &MessageRecord) -> bool {
@@ -383,13 +411,12 @@ impl<R: Remote> SyncEngine<R> {
     }
 
     fn is_own(&self, record: &MessageRecord) -> bool {
-        let my_user_id = self
-            .store
-            .meta(META_USER_ID)
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        crate::stored::can_edit(record, &my_user_id)
+        crate::stored::can_delete(record, &self.my_stored_id())
+    }
+
+    fn my_stored_id(&self) -> String {
+        let stored = self.store.meta(META_USER_ID);
+        stored.ok().flatten().unwrap_or_default()
     }
 
     pub async fn post_to_channel(
@@ -553,6 +580,14 @@ impl<R: Remote> SyncEngine<R> {
         owner.delete_discarded_upload(&file).await
     }
 
+    pub async fn discard_agent_upload(&self, upload: store::StagedUpload) -> Result<()> {
+        let _guard = self.discard_lock.lock().await;
+        if let Some(file) = self.store.abandon_agent_upload(upload)? {
+            self.delete_discarded_upload(&file).await?;
+        }
+        Ok(())
+    }
+
     async fn delete_discarded_upload(&self, file: &store::DiscardedUpload) -> Result<()> {
         // The cloud picker may have reclaimed this version while we waited.
         if !self.store.discard_pending(file)? {
@@ -653,6 +688,8 @@ impl<R: Remote> SyncEngine<R> {
         self.announce_stored_late(conversation_id, &delta);
         let links_changed = self.attach_links(conversation_id, &mut [&mut record]).await;
         self.announce(conversation_id, !delta.is_empty() || links_changed);
+        self.name_records(conversation_id, std::slice::from_mut(&mut record))
+            .await?;
         Ok(Some(record))
     }
 
@@ -717,6 +754,8 @@ impl<R: Remote> SyncEngine<R> {
         self.announce_stored_late(conversation_id, &delta);
         let links_changed = self.attach_links(conversation_id, &mut [&mut record]).await;
         self.announce(conversation_id, !delta.is_empty() || links_changed);
+        self.name_records(conversation_id, std::slice::from_mut(&mut record))
+            .await?;
         Ok(Some(OpenedPost {
             record,
             replies_loaded,
@@ -1017,6 +1056,25 @@ impl<R: Remote> SyncEngine<R> {
         }
         let _ = self.events.send(crate::events::CoreEvent::SidebarChanged);
         self.refresh_receipts_for_new_members(chat_id).await;
+        self.load_change_line(chat_id).await;
+        Ok(())
+    }
+
+    /// Removing an agent removes its app from the chat (see `CardActions::remove_bot_app`);
+    /// the bot then leaves the roster like a removed person.
+    pub async fn remove_chat_agent(&self, chat_id: &str, bot_id: &str) -> Result<()> {
+        self.remote.remove_chat_agent(chat_id, bot_id).await?;
+        self.receipts.member_changes.note(chat_id);
+        self.forget_chat_app(chat_id, bot_id);
+        crate::native::forget_roster_member(&self.store, chat_id, bot_id);
+        if let Some(mut chat) = self.store.chat(chat_id)? {
+            chat.bots
+                .retain(|bot| bot.user_id.as_deref() != Some(bot_id));
+            chat.members
+                .retain(|member| member.user_id.as_deref() != Some(bot_id));
+            self.store.upsert_chats(std::slice::from_ref(&chat))?;
+        }
+        let _ = self.events.send(crate::events::CoreEvent::SidebarChanged);
         self.load_change_line(chat_id).await;
         Ok(())
     }
@@ -1322,6 +1380,11 @@ impl<R: Remote> SyncEngine<R> {
         let in_chat = matches!(conversation, ConversationRef::Chat { .. });
         if !in_chat && (!extras.images.is_empty() || !extras.files.is_empty()) {
             return Ok(None);
+        }
+        let mut quoted = quoted.to_vec();
+        if let Some(unnamed) = quoted.iter().find(|record| record.sender_name.is_none()) {
+            let conversation_id = unnamed.conversation_id.clone();
+            self.name_records(&conversation_id, &mut quoted).await?;
         }
         let quotes: Vec<_> = quoted.iter().filter_map(teams_quote).collect();
         if quotes.is_empty() {
