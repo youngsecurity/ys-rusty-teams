@@ -11,7 +11,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mcp::install::{InstallReport, InstallState, Location, Target};
-use mcp::{Access, AgentPolicy, proxy_endpoint_url};
+use mcp::{Access, AgentPolicy, allowed_host_from_url, proxy_endpoint_url};
 
 use crate::agent_api::{self, ServerStatus};
 use crate::app_state::AppState;
@@ -200,8 +200,8 @@ pub struct McpView {
     picker: Option<Scope>,
     port_input: Entity<InputState>,
     port_invalid: bool,
-    proxy_host_input: Entity<InputState>,
-    proxy_host_invalid: bool,
+    url_input: Entity<InputState>,
+    url_invalid: bool,
     search_input: Entity<InputState>,
     copied: Option<Copied>,
     install_states: Option<Vec<InstallState>>,
@@ -219,16 +219,14 @@ impl McpView {
         port_input.update(cx, |input, cx| {
             input.set_value(port.to_string(), window, cx)
         });
-        let proxy_host = policy.allowed_host.unwrap_or_default();
-        let proxy_host_input = cx.new(|cx| InputState::new(window, cx));
-        if !proxy_host.is_empty() {
-            proxy_host_input.update(cx, |input, cx| input.set_value(proxy_host, window, cx));
-        }
+        let url = shown_url(&policy);
+        let url_input = cx.new(|cx| InputState::new(window, cx));
+        url_input.update(cx, |input, cx| input.set_value(url, window, cx));
         let search_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("common.search")));
         let mut subscriptions = vec![
             cx.subscribe_in(&port_input, window, Self::on_port_event),
-            cx.subscribe_in(&proxy_host_input, window, Self::on_proxy_host_event),
+            cx.subscribe_in(&url_input, window, Self::on_url_event),
             cx.subscribe_in(&search_input, window, |_, _, event, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     cx.notify();
@@ -243,8 +241,8 @@ impl McpView {
             picker: None,
             port_input,
             port_invalid: false,
-            proxy_host_input,
-            proxy_host_invalid: false,
+            url_input,
+            url_invalid: false,
             search_input,
             copied: None,
             install_states: None,
@@ -258,7 +256,8 @@ impl McpView {
         view
     }
 
-    fn on_proxy_host_event(
+    /// The URL field: an address other than this computer's lets requests for it through.
+    fn on_url_event(
         &mut self,
         input: &Entity<InputState>,
         event: &InputEvent,
@@ -268,24 +267,20 @@ impl McpView {
         if !matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
             return;
         }
-        let raw = input.read(cx).value();
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            self.proxy_host_invalid = false;
-            if agent_api::policy(cx).allowed_host.is_some() {
-                agent_api::update_policy(cx, |policy| policy.allowed_host = None);
+        let typed = input.read(cx).value().to_string();
+        let policy = agent_api::policy(cx);
+        match allowed_host_from_url(&typed, policy.port) {
+            Ok(host) => {
+                self.url_invalid = false;
+                if policy.allowed_host != host {
+                    agent_api::update_policy(cx, |policy| policy.allowed_host = host);
+                }
+                let shown = shown_url(&agent_api::policy(cx));
+                if typed != shown {
+                    input.update(cx, |input, cx| input.set_value(shown, window, cx));
+                }
             }
-        } else if let Some(normalized) = agent_api::normalize_allowed_host(trimmed) {
-            self.proxy_host_invalid = false;
-            if trimmed != normalized {
-                let value = normalized.clone();
-                input.update(cx, |input, cx| input.set_value(value, window, cx));
-            }
-            if agent_api::policy(cx).allowed_host.as_deref() != Some(normalized.as_str()) {
-                agent_api::update_policy(cx, |policy| policy.allowed_host = Some(normalized));
-            }
-        } else {
-            self.proxy_host_invalid = true;
+            Err(()) => self.url_invalid = true,
         }
         cx.notify();
     }
@@ -294,7 +289,7 @@ impl McpView {
         &mut self,
         input: &Entity<InputState>,
         event: &InputEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
@@ -314,6 +309,10 @@ impl McpView {
         {
             agent_api::update_policy(cx, |policy| policy.port = port);
             self.refresh_installs(cx);
+            // The URL of this computer names the port.
+            let shown = shown_url(&agent_api::policy(cx));
+            self.url_input
+                .update(cx, |input, cx| input.set_value(shown, window, cx));
         }
         self.refresh_wsl(cx);
         cx.notify();
@@ -428,6 +427,14 @@ impl McpView {
     }
 }
 
+/// The URL agents use: the proxy's when one is set, otherwise this computer's.
+fn shown_url(policy: &AgentPolicy) -> String {
+    policy
+        .allowed_host
+        .as_deref()
+        .map_or_else(|| agent_api::endpoint_url(policy.port), proxy_endpoint_url)
+}
+
 fn small_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     inert_button(id, label)
         .cursor_pointer()
@@ -507,6 +514,33 @@ impl Render for McpView {
 }
 
 impl McpView {
+    /// The URL row can be edited: an address other than this computer's is the proxy's.
+    fn url_row(&self, url: String, cx: &mut Context<Self>) -> Div {
+        h_flex()
+            .w_full()
+            .px(px(ROW_INSET))
+            .py(px(6.))
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .w(px(FIELD_LABEL_WIDTH))
+                    .flex_none()
+                    .text_size(px(12.))
+                    .text_color(theme::text_faint())
+                    .child("URL"),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .text_size(px(12.))
+                    .child(Input::new(&self.url_input)),
+            )
+            .child(self.copy_button("mcp-url-copy", Copied::Url, url, cx))
+    }
+
     fn field_row(&self, label: String, value: String, buttons: Vec<AnyElement>, cx: &App) -> Div {
         h_flex()
             .w_full()
@@ -585,11 +619,7 @@ impl McpView {
             _ => None,
         }
         .or(reinstall_note);
-        // With a proxy host the URL to hand out is the proxy's; the server itself stays on 127.0.0.1.
-        let url = policy
-            .allowed_host
-            .as_deref()
-            .map_or_else(|| agent_api::endpoint_url(policy.port), proxy_endpoint_url);
+        let url = shown_url(&policy);
         let regenerate = small_button("mcp-token-new", tr("settings.mcp.new_token"))
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(api) = agent_api::handle(cx) {
@@ -649,15 +679,11 @@ impl McpView {
                         .child(tr("settings.mcp.port_invalid")),
                 )
             })
-            .child(control_row(
-                tr("settings.mcp.proxy_host"),
-                tr("settings.mcp.proxy_host_detail"),
-                div()
-                    .w(px(220.))
-                    .flex_none()
-                    .child(Input::new(&self.proxy_host_input)),
-            ))
-            .when(self.proxy_host_invalid, |tab| {
+            .when(running && self.wsl_unreachable, |tab| {
+                tab.child(wsl_warning())
+            })
+            .child(self.url_row(url, cx))
+            .when(self.url_invalid, |tab| {
                 tab.child(
                     div()
                         .px(px(ROW_INSET))
@@ -667,15 +693,6 @@ impl McpView {
                         .child(tr("settings.mcp.proxy_host_invalid")),
                 )
             })
-            .when(running && self.wsl_unreachable, |tab| {
-                tab.child(wsl_warning())
-            })
-            .child(self.field_row(
-                "URL".to_owned(),
-                url.clone(),
-                vec![self.copy_button("mcp-url-copy", Copied::Url, url, cx)],
-                cx,
-            ))
             .child(self.field_row(
                 tr("settings.mcp.token"),
                 masked_token(&token),
