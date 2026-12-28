@@ -89,10 +89,13 @@ pub fn allowed_host_from_url(url: &str, port: u16) -> Result<Option<String>, ()>
         return Ok(None);
     }
     let lower = url.to_ascii_lowercase();
-    let rest = lower
-        .strip_prefix("http://")
-        .or_else(|| lower.strip_prefix("https://"))
-        .unwrap_or(&lower);
+    let (scheme, rest) = if let Some(rest) = lower.strip_prefix("http://") {
+        (Some("http"), rest)
+    } else if let Some(rest) = lower.strip_prefix("https://") {
+        (Some("https"), rest)
+    } else {
+        (None, lower.as_str())
+    };
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
     if !matches!(path, "" | "mcp" | "mcp/") {
         return Err(());
@@ -101,6 +104,16 @@ pub fn allowed_host_from_url(url: &str, port: u16) -> Result<Option<String>, ()>
     let local = ["127.0.0.1".to_owned(), "localhost".to_owned()]
         .iter()
         .any(|name| host == *name || host == format!("{name}:{port}"));
+    // The setting keeps no scheme: a typed one the field would show differently is refused, so
+    // the field never changes what the user wrote.
+    let shown = if !local && proxy_endpoint_url(&host).starts_with("https://") {
+        "https"
+    } else {
+        "http"
+    };
+    if scheme.is_some_and(|scheme| scheme != shown) {
+        return Err(());
+    }
     Ok((!local).then_some(host))
 }
 
@@ -188,6 +201,10 @@ mod tests {
             assert_eq!(allowed_host_from_url(local, 40615), Ok(None), "{local}");
         }
         for wrong in [
+            // A scheme the field would show differently is refused, not rewritten.
+            "https://10.0.255.25:40615/mcp",
+            "http://teams.example.com/mcp",
+            "https://127.0.0.1:40615/mcp",
             "http://10.0.255.25:40615/other",
             "http://*.example.com/mcp",
             "http://user@host/mcp",
