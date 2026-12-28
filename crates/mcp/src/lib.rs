@@ -17,7 +17,9 @@ pub use hub::{
     ProposalImage, ProposalMention, ReactionOutcome, ReactionProposal, Revision, UiEvent, Wakeup,
 };
 pub use outcomes::{LISTEN_WINDOW, UnseenOutcome};
-pub use policy::{Access, AgentPolicy, ConversationKind, DEFAULT_PORT, normalize_allowed_host};
+pub use policy::{
+    Access, AgentPolicy, ConversationKind, DEFAULT_PORT, normalize_allowed_host, proxy_endpoint_url,
+};
 pub use remote::{ListedTool, ToolSession};
 pub use server::{ServerError, ServerHandle, start};
 pub use settings::{
