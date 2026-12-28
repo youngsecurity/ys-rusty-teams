@@ -201,6 +201,8 @@ pub struct McpView {
     port_input: Entity<InputState>,
     port_invalid: bool,
     url_input: Entity<InputState>,
+    /// The saved URL the field was last filled with. The policy can change elsewhere.
+    url_shown: String,
     url_invalid: bool,
     search_input: Entity<InputState>,
     copied: Option<Copied>,
@@ -219,9 +221,11 @@ impl McpView {
         port_input.update(cx, |input, cx| {
             input.set_value(port.to_string(), window, cx)
         });
-        let url = shown_url(&policy);
+        let url_shown = shown_url(&policy);
         let url_input = cx.new(|cx| InputState::new(window, cx));
-        url_input.update(cx, |input, cx| input.set_value(url, window, cx));
+        url_input.update(cx, |input, cx| {
+            input.set_value(url_shown.clone(), window, cx)
+        });
         let search_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("common.search")));
         let mut subscriptions = vec![
@@ -234,7 +238,15 @@ impl McpView {
             }),
         ];
         if let Some(api) = agent_api::handle(cx) {
-            subscriptions.push(cx.observe(&api, |_, _, cx| cx.notify()));
+            subscriptions.push(cx.observe_in(&api, window, |this, _, window, cx| {
+                // Another organization's window can change the policy. What is being typed stays.
+                if shown_url(&agent_api::policy(cx)) != this.url_shown
+                    && !this.url_input.read(cx).focus_handle(cx).is_focused(window)
+                {
+                    this.show_url(window, cx);
+                }
+                cx.notify();
+            }));
         }
         let mut view = McpView {
             app,
@@ -242,6 +254,7 @@ impl McpView {
             port_input,
             port_invalid: false,
             url_input,
+            url_shown,
             url_invalid: false,
             search_input,
             copied: None,
@@ -256,6 +269,18 @@ impl McpView {
         view
     }
 
+    /// Fills the URL field with the saved URL.
+    fn show_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.url_invalid = false;
+        self.url_shown = shown_url(&agent_api::policy(cx));
+        let shown = self.url_shown.clone();
+        self.url_input.update(cx, |input, cx| {
+            if input.value().as_ref() != shown.as_str() {
+                input.set_value(shown, window, cx);
+            }
+        });
+    }
+
     /// The URL field: an address other than this computer's lets requests for it through.
     fn on_url_event(
         &mut self,
@@ -268,17 +293,19 @@ impl McpView {
             return;
         }
         let typed = input.read(cx).value().to_string();
+        // Untouched text saves nothing: the policy may have changed since it was filled in.
+        if typed == self.url_shown {
+            self.show_url(window, cx);
+            cx.notify();
+            return;
+        }
         let policy = agent_api::policy(cx);
         match allowed_host_from_url(&typed, policy.port) {
             Ok(host) => {
-                self.url_invalid = false;
                 if policy.allowed_host != host {
                     agent_api::update_policy(cx, |policy| policy.allowed_host = host);
                 }
-                let shown = shown_url(&agent_api::policy(cx));
-                if typed != shown {
-                    input.update(cx, |input, cx| input.set_value(shown, window, cx));
-                }
+                self.show_url(window, cx);
             }
             Err(()) => self.url_invalid = true,
         }
@@ -310,10 +337,7 @@ impl McpView {
             agent_api::update_policy(cx, |policy| policy.port = port);
             self.refresh_installs(cx);
             // The URL of this computer names the port. A rejected URL in the field is replaced too.
-            self.url_invalid = false;
-            let shown = shown_url(&agent_api::policy(cx));
-            self.url_input
-                .update(cx, |input, cx| input.set_value(shown, window, cx));
+            self.show_url(window, cx);
         }
         self.refresh_wsl(cx);
         cx.notify();
@@ -1132,5 +1156,89 @@ impl McpView {
             .map(|(index, target)| self.install_row(index, target, cx))
             .collect();
         v_flex().w_full().children(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui_kit::component::input::InputEvent;
+    use gpui_kit::{AppContext as _, TestAppContext, WindowOptions};
+    use store::Store;
+
+    use super::McpView;
+    use crate::agent_api;
+    use crate::app_state::{AppState, Mode};
+
+    #[gpui_kit::test]
+    fn the_url_field_follows_a_policy_changed_elsewhere(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        // The demo's agent server answers from the network thread.
+        cx.executor().allow_parking();
+        cx.update(|cx| agent_api::init(store.clone(), true, cx));
+        let (window, view) = cx.update(|cx| {
+            let app = cx.new(|_| {
+                let mode = Mode {
+                    demo: true,
+                    ..Default::default()
+                };
+                AppState::new(store, mode)
+            });
+            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                cx.new(|cx| McpView::new(app, window, cx))
+            })
+            .unwrap()
+        });
+        cx.run_until_parked();
+        let set_host = |host: &str, cx: &mut TestAppContext| {
+            let host = host.to_owned();
+            cx.update(|cx| {
+                agent_api::update_policy(cx, |policy| policy.allowed_host = Some(host));
+            });
+        };
+
+        // Another organization's window saves a host: the field shows it.
+        set_host("teams.example.com", cx);
+        cx.run_until_parked();
+        cx.update_window(window.into(), |_, window, cx| {
+            view.update(cx, |view, cx| {
+                let input = view.url_input.clone();
+                assert_eq!(
+                    input.read(cx).value().as_ref(),
+                    "https://teams.example.com/mcp"
+                );
+                // Leaving the field with a text that was not touched saves nothing.
+                input.update(cx, |input, cx| input.focus(window, cx));
+            });
+        })
+        .unwrap();
+        set_host("other.example.com", cx);
+        cx.run_until_parked();
+        cx.update_window(window.into(), |_, window, cx| {
+            view.update(cx, |view, cx| {
+                let input = view.url_input.clone();
+                view.on_url_event(&input, &InputEvent::Blur, window, cx);
+                assert_eq!(
+                    agent_api::policy(cx).allowed_host.as_deref(),
+                    Some("other.example.com")
+                );
+                assert_eq!(
+                    input.read(cx).value().as_ref(),
+                    "https://other.example.com/mcp"
+                );
+                // A typed URL is saved.
+                input.update(cx, |input, cx| {
+                    input.set_value("https://third.example.com/mcp", window, cx)
+                });
+                view.on_url_event(&input, &InputEvent::Blur, window, cx);
+                assert_eq!(
+                    agent_api::policy(cx).allowed_host.as_deref(),
+                    Some("third.example.com")
+                );
+            });
+        })
+        .unwrap();
     }
 }
