@@ -97,6 +97,10 @@ pub struct AgentRun {
     pub launch_session_id: Option<String>,
     #[serde(default = "launched_by_default")]
     pub launched: bool,
+    /// The agent names its tool uses, so its steps are never lines of the answer. False for plain
+    /// text output and in runs saved before this was recorded.
+    #[serde(default)]
+    pub reports_tool_steps: bool,
 }
 
 fn launched_by_default() -> bool {
@@ -142,14 +146,15 @@ impl AgentRun {
     }
 
     /// Plain text output turns every output line into a step, so beside the answer the steps only
-    /// repeat it. A run with any other step keeps its whole list: a tool step may start like an
-    /// answer line by chance.
+    /// repeat it. A run with any other step keeps its whole list, and so does an agent that
+    /// reports its tool uses: such a step may read like an answer line by chance.
     pub fn visible_steps(&self) -> &[(Duration, String)] {
-        let only_answer_lines = self.answer().is_some_and(|answer| {
-            self.steps
-                .iter()
-                .all(|(_, step)| repeats_answer_line(step, answer))
-        });
+        let only_answer_lines = !self.reports_tool_steps
+            && self.answer().is_some_and(|answer| {
+                self.steps
+                    .iter()
+                    .all(|(_, step)| repeats_answer_line(step, answer))
+            });
         if only_answer_lines {
             return &[];
         }
@@ -724,6 +729,7 @@ impl AgentRuns {
             sent_to: options.session.clone(),
             launch_session_id: None,
             launched: false,
+            reports_tool_steps: false,
         });
         if mcp_bridge::endpoint(cx).is_none()
             && let Some(run) = self.run_mut(run_id)
@@ -1057,6 +1063,7 @@ impl AgentRuns {
         let session_id = if let Some(run) = self.run_mut(run_id) {
             run.launch_session_id = Some(run.session_id.clone());
             run.launched = true;
+            run.reports_tool_steps = true;
             run.session_id.clone()
         } else {
             agents::new_session_id()
@@ -1097,6 +1104,7 @@ impl AgentRuns {
         self.stops.insert(run_id, stop_sender);
         if let Some(run) = self.run_mut(run_id) {
             run.launch_session_id = Some(run.session_id.clone());
+            run.reports_tool_steps = format != agents::OutputFormat::Text;
         }
         let outcome = runtime::spawn(agents::run(plan, format, updates_sender, stop_receiver));
         cx.spawn(async move |this, cx| {
@@ -1694,6 +1702,63 @@ pub(super) mod tests {
             );
             wait_until_finished(cx, &runs, second);
             wait_until_finished(cx, &runs, third);
+        }
+
+        /// Runs a script that prints `output` and gives back the finished run.
+        fn run_printing(
+            cx: &mut TestAppContext,
+            format: agents::OutputFormat,
+            output: &str,
+        ) -> AgentRun {
+            let directory = tempfile::tempdir().unwrap();
+            let printed = directory.path().join("output.txt");
+            std::fs::write(&printed, output).unwrap();
+            let (_, runs) = setup(cx, &format!("cat {}", printed.display()));
+            let run_id = cx.update(|cx| {
+                runs.update(cx, |runs, cx| {
+                    runs.update_settings(|settings| settings.agents[0].output = format, cx);
+                    runs.start_with("ask", "19:chat", "m1", "", StartOptions::default(), cx)
+                        .unwrap()
+                })
+            });
+            wait_until_finished(cx, &runs, run_id);
+            cx.update(|cx| {
+                let mut run = runs.read(cx).get(run_id).unwrap().clone();
+                assert_eq!(run.state, RunState::Done);
+                // The tests have no agent server, which is a step of its own.
+                let no_server = crate::ui_locale::tr("agent_run.mcp_off");
+                run.steps.retain(|(_, step)| *step != no_server);
+                run
+            })
+        }
+
+        #[gpui_kit::test]
+        fn a_tool_step_that_reads_like_the_answer_stays_beside_it(cx: &mut TestAppContext) {
+            let run = run_printing(
+                cx,
+                agents::OutputFormat::ClaudeStreamJson,
+                concat!(
+                    r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/srv/report.rs"}}]}}"#,
+                    "\n",
+                    r#"{"type":"result","subtype":"success","result":"Reading report.rs\nIt is fine."}"#,
+                    "\n",
+                ),
+            );
+            assert_eq!(run.answer(), Some("Reading report.rs\nIt is fine."));
+            assert_eq!(run.visible_steps().len(), 1);
+            assert_eq!(run.visible_steps()[0].1, "Reading report.rs");
+        }
+
+        #[gpui_kit::test]
+        fn the_lines_of_plain_text_output_are_left_out_beside_the_answer(cx: &mut TestAppContext) {
+            let run = run_printing(
+                cx,
+                agents::OutputFormat::Text,
+                "Reading report.rs\nIt is fine.\n",
+            );
+            assert_eq!(run.answer(), Some("Reading report.rs\nIt is fine."));
+            assert_eq!(run.steps.len(), 2);
+            assert!(run.visible_steps().is_empty());
         }
 
         #[gpui_kit::test]
@@ -2692,6 +2757,23 @@ pub(super) mod tests {
         run.steps = steps(&["Read a.rs", "Short line.", cut_step.as_str()]);
         assert_eq!(run.visible_steps().len(), 3);
         assert_eq!(run.layout_key(), (4, false));
+    }
+
+    #[test]
+    fn a_run_saved_before_tool_steps_were_recorded_still_opens() {
+        let mut run = finished_run(1);
+        run.reports_tool_steps = true;
+        run.final_text = "Read a.rs".to_owned();
+        assert_eq!(run.visible_steps().len(), 1);
+        let mut saved = serde_json::to_value(&run).unwrap();
+        saved
+            .as_object_mut()
+            .unwrap()
+            .remove("reports_tool_steps")
+            .unwrap();
+        let loaded: AgentRun = serde_json::from_value(saved).unwrap();
+        assert!(!loaded.reports_tool_steps);
+        assert!(loaded.visible_steps().is_empty());
     }
 
     #[test]
