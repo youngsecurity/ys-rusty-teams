@@ -33,6 +33,7 @@ pub fn finished_run(id: u64) -> AgentRun {
         sent_to: None,
         launch_session_id: None,
         launched: true,
+        reports_tool_steps: false,
     }
 }
 

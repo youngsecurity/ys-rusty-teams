@@ -55,6 +55,7 @@ fn run_for(
         process_id: None,
         pending_prompt: None,
         launched: true,
+        reports_tool_steps: true,
         sent_to: None,
         launch_session_id: None,
     }
