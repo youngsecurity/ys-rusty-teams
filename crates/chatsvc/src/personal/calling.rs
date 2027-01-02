@@ -1,4 +1,4 @@
-//! Personal calling spike gate. WebRTC media may be reused; signalling and TURN must be proven
+//! Personal calling spike gate. WebRTC media may be reused; signaling and TURN must be proven
 //! with two consenting personal accounts before any product code (ADR 0031).
 
 use super::protocol::{PersonalOperation, PersonalProtocol, Result};
@@ -42,7 +42,7 @@ impl CallingSpikeItem {
     }
 }
 
-/// Product calling must not ship until signalling is researched and the spike checklist is green.
+/// Product calling must not ship until signaling is researched and the spike checklist is green.
 pub fn ensure_product_calling(protocol: &PersonalProtocol) -> Result<()> {
     protocol.ensure_researched(PersonalOperation::CallSignalling)
 }

@@ -109,11 +109,11 @@ struct FrameTimes {
     fit: Duration,
 }
 
-/// Luma range up to which a sampled picture counts as one flat colour.
+/// Luma range up to which a sampled picture counts as one flat color.
 const FLAT_LUMA_RANGE: u8 = 6;
 const FLAT_SAMPLE_STEP: usize = 16;
 
-/// The luma of a picture that is one flat colour, as a camera behind a closed privacy shutter
+/// The luma of a picture that is one flat color, as a camera behind a closed privacy shutter
 /// can send; `None` for any other picture.
 fn flat_luma(buffer: &I420Buffer) -> Option<u8> {
     let (width, stride) = (buffer.width() as usize, buffer.strides().0 as usize);

@@ -83,7 +83,7 @@ fn box_v(@builtin(global_invocation_id) id: vec3<u32>) {
     dst[y * params.width + x] = sum / f32(high - low + 1u);
 }
 
-// Normalised convolution `(weighted + reg * plain) / (weight + reg)` per plane,
+// Normalized convolution `(weighted + reg * plain) / (weight + reg)` per plane,
 // plus `wide` person alpha in `.w` when compositing a picture backdrop.
 @compute @workgroup_size(8, 8)
 fn finalize(@builtin(global_invocation_id) id: vec3<u32>) {

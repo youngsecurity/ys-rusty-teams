@@ -334,7 +334,7 @@ impl AppState {
             MeetingSwitch::Resume { id, hold_is_ours } => {
                 let Some(next) = self.held_call.take_if(|held| held.id == id) else {
                     // The destination ended while the source was silencing its media.
-                    // Consume this hold acknowledgement before allowing another switch.
+                    // Consume this hold acknowledgment before allowing another switch.
                     if hold_is_ours {
                         self.send_call_command(CallCommand::Hold(false));
                     }

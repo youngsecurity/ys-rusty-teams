@@ -404,7 +404,7 @@ impl AppState {
         cx: &mut Context<Self>,
     ) {
         // First transition wins: a confirmed Join or Resume already owns this
-        // call until its hold acknowledgement. Treat it as parked for moves.
+        // call until its hold acknowledgment. Treat it as parked for moves.
         if self.meeting_switch.is_some() {
             return;
         }

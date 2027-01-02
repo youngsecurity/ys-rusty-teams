@@ -13,7 +13,7 @@ const fn language(id: &'static str, name: &'static str) -> CodeLanguage {
 
 /// Teams' code block picker, in its order, from the class map of its code block editor
 /// (Teams web). Its Shell row sends `language-bash` like Bash, so it is left out here.
-/// A new language is one row here, and a grammar in the app's highlighter if it gets colours.
+/// A new language is one row here, and a grammar in the app's highlighter if it gets colors.
 pub const CODE_LANGUAGES: &[CodeLanguage] = &[
     language(PLAIN_LANGUAGE, "Plain Text"),
     language("bash", "Bash"),

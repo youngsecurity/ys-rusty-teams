@@ -376,7 +376,7 @@ fn highlights_within(highlights: &TextStyles, part: std::ops::Range<usize>) -> T
         .collect()
 }
 
-/// Colours for a whole file in `language`; empty when the language has no grammar. Skips the
+/// Colors for a whole file in `language`; empty when the language has no grammar. Skips the
 /// highlight cache: it is thread-local and sized for message code blocks, not files.
 pub fn highlight_styles(
     code: &str,

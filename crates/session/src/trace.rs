@@ -9,7 +9,7 @@ use tokio::time::{Instant, sleep_until};
 use crate::trusted_url::{HostRule, is_trusted_https_url};
 
 /// Hosts a trace line may name. Call setup goes through flightproxy under teams.microsoft.com;
-/// tenant hosts such as `<tenant>-my.sharepoint.com` would reveal the organisation.
+/// tenant hosts such as `<tenant>-my.sharepoint.com` would reveal the organization.
 const TRACE_HOSTS: [HostRule; 1] = [HostRule::Domain("teams.microsoft.com")];
 
 /// When a running attempt writes its first "pending" line. The gap then doubles up to
@@ -20,7 +20,7 @@ const PENDING_MAX_GAP: Duration = Duration::from_secs(16);
 /// Takes `(label, detail)`, e.g. a call timeline's `record`.
 pub type TraceSink = Arc<dyn Fn(&str, String) + Send + Sync>;
 
-/// Timing lines for one labelled request, so a slow or stuck exchange leaves a trace.
+/// Timing lines for one labeled request, so a slow or stuck exchange leaves a trace.
 /// Lines name call setup hosts and durations only, never paths, IDs, tokens or tenant hosts.
 /// One trace follows one batch at a time.
 #[derive(Clone)]

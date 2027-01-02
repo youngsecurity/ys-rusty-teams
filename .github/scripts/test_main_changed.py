@@ -25,7 +25,7 @@ GREEN = {"linux": "success", "windows": "success", "macos": "success"}
 
 class TestedCommitsTests(unittest.TestCase):
     def test_a_replaced_or_skipped_run_does_not_count(self):
-        # #1141: the code commit was cancelled, the docs commit after it was skipped.
+        # #1141: the code commit was canceled, the docs commit after it was skipped.
         cancelled = run(2, linux="cancelled", windows="cancelled", macos="cancelled")
         skipped = run(3, linux="skipped", windows="skipped", macos="skipped")
         self.assertEqual(tested(run(1, **GREEN), cancelled, skipped), ("sha1", "sha1"))

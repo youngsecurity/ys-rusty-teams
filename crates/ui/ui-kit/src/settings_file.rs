@@ -151,7 +151,7 @@ pub fn load_or_migrate_at(
     (settings, state)
 }
 
-/// Whether the file says nothing yet about the colours of this account. Each account had its
+/// Whether the file says nothing yet about the colors of this account. Each account had its
 /// own before, and people tell their accounts apart by them.
 fn takes_over_colors(doc: &DocumentMut, account: Option<&str>) -> bool {
     let of_account = |name| doc.get("accounts")?.get(name)?.get("color_scheme");
@@ -358,7 +358,7 @@ fn put(table: &mut dyn TableLike, key: &str, mut new: Value) {
     }
 }
 
-/// An account with a name keeps its colours in a table of its own, also the default ones: the
+/// An account with a name keeps its colors in a table of its own, also the default ones: the
 /// values at the top belong to the account without a name.
 /// `false` when something else has the name of that table.
 fn set_color_scheme(

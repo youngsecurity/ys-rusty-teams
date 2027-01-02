@@ -443,7 +443,7 @@ mod tests {
     }
 
     /// Dark pixels exist only if the labels were drawn: the node fill is light and the
-    /// borders and lines are mid grey.
+    /// borders and lines are mid gray.
     fn label_pixels(svg: &str, ink: [u8; 3]) -> usize {
         let diagram = rasterize(svg).expect("rasterizes");
         let bytes = diagram.image.as_bytes(0).expect("one frame");

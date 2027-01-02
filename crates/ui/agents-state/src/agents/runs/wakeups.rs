@@ -158,7 +158,7 @@ impl AgentRuns {
     }
 
     /// Every pending follow-up, for the panel rows whose run fell out of the
-    /// history window: a pending follow-up must stay shown and cancellable.
+    /// history window: a pending follow-up must stay shown and cancelable.
     pub fn all_follow_ups(&self) -> Vec<PendingFollowUp> {
         self.follow_ups.clone()
     }

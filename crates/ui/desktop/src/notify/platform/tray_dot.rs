@@ -2,7 +2,7 @@
 
 use super::TrayPresenceKind;
 
-/// The presence colours of `status_glyph` in `crates/ui/widgets/src/views/avatar.rs`, which decides what
+/// The presence colors of `status_glyph` in `crates/ui/widgets/src/views/avatar.rs`, which decides what
 /// each one means, in the dark scheme's values. `theme` would answer from the tray's thread, but
 /// it answers for the app's window: the panel the icon is drawn into has a shade of its own, and
 /// nothing re-renders the icon when the app's changes. Dark, because that is the panel most
@@ -13,7 +13,7 @@ const AWAY_DOT: [u8; 4] = [0xfb, 0xbf, 0x24, 0xff];
 const OUT_OF_OFFICE_DOT: [u8; 4] = [0xc2, 0x39, 0xb3, 0xff];
 const OFFLINE_DOT: [u8; 4] = [0xa1, 0xa1, 0xa6, 0xff];
 
-/// The colour the presence puts in the corner of the tray icon. `None` leaves it plain.
+/// The color the presence puts in the corner of the tray icon. `None` leaves it plain.
 pub(super) fn presence_dot(presence: TrayPresenceKind) -> Option<[u8; 4]> {
     Some(match presence {
         TrayPresenceKind::Available => AVAILABLE_DOT,

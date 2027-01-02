@@ -445,8 +445,8 @@ pub fn avatar_color(index: usize) -> Hsla {
     color(palette[index % palette.len()])
 }
 
-/// Colour of the calendar at `index` in the calendar list: Outlook (0) takes the
-/// accent, every further calendar the next avatar palette colour.
+/// Color of the calendar at `index` in the calendar list: Outlook (0) takes the
+/// accent, every further calendar the next avatar palette color.
 pub fn calendar_color(index: usize) -> Hsla {
     match index {
         0 => accent(),
@@ -482,7 +482,7 @@ pub fn avatar_palette_len() -> usize {
     palette().avatar_palette.len()
 }
 
-/// The avatar colour of a person or chat, stable per id.
+/// The avatar color of a person or chat, stable per id.
 pub fn palette_index(key: &str) -> usize {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in key.bytes() {

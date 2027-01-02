@@ -79,7 +79,7 @@ fn level_row(lit: u8, cx: &App) -> impl IntoElement {
 }
 
 /// The menu row. Disabled, so arrow keys and Enter pass over it and a click
-/// does nothing; its pills set their own colours, so the dimmed text colour
+/// does nothing; its pills set their own colors, so the dimmed text color
 /// of a disabled row does not show. The row has no text, so it carries its
 /// accessible name itself.
 pub fn mic_level_item(meter: Entity<MicLevelMeter>) -> PopupMenuItem {

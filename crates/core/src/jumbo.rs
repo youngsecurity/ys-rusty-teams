@@ -135,7 +135,7 @@ fn glyph(element: ElementRef<'_>) -> String {
     without_repeated_skin_tone(&raw)
 }
 
-/// Graph repeats the skin tone in emoticon alt text (`👍🏼🏼`, `🤷🏽‍♂️🏽`); the extra one renders as a colour square.
+/// Graph repeats the skin tone in emoticon alt text (`👍🏼🏼`, `🤷🏽‍♂️🏽`); the extra one renders as a color square.
 pub(crate) fn without_repeated_skin_tone(glyph: &str) -> String {
     let mut cleaned = String::with_capacity(glyph.len());
     let mut previous: Option<char> = None;

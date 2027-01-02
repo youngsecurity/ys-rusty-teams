@@ -160,7 +160,7 @@ fn watch_wayland(state: Arc<Mutex<WaylandIdle>>) -> Option<()> {
     let notifier: ExtIdleNotifierV1 = globals.bind(&handle, 1..=INPUT_IDLE_VERSION, ()).ok()?;
     let timeout = u32::try_from(NOTIFY_AFTER.as_millis()).ok()?;
     // Version 2 counts input only, like Windows' last-input time. Version 1 also
-    // honours idle inhibitors such as a playing video.
+    // honors idle inhibitors such as a playing video.
     let _notification = if notifier.version() >= INPUT_IDLE_VERSION {
         notifier.get_input_idle_notification(timeout, &seat, &handle, ())
     } else {

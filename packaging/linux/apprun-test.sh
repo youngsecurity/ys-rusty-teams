@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test for packaging/linux/AppRun: the AppImage's desktop integration writes
-# and refreshes the host .desktop entry and icons, is idempotent, honours the opt-out
+# and refreshes the host .desktop entry and icons, is idempotent, honors the opt-out
 # and an unwritable HOME, and always launches the app.
 #
 # Runs in seconds with no build (CI: .github/workflows/packaging-lint.yml).

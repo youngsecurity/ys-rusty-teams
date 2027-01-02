@@ -613,7 +613,7 @@ pub(crate) fn guide_factor(width: usize, settings: &RefineSettings) -> usize {
     (width / settings.guide_width).max(1)
 }
 
-/// Snaps the low-resolution `mask` to the colour edges of the full-resolution frame with a fast colour guided filter.
+/// Snaps the low-resolution `mask` to the color edges of the full-resolution frame with a fast color guided filter.
 pub fn refine(mask: &Mask, planes: Planes) -> Matte {
     refine_with(mask, planes, RefineSettings::default())
 }

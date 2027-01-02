@@ -93,7 +93,7 @@ pub(super) fn answer(request: AppRequest, cx: &mut App) -> AppAnswer {
                 let Some(changed) = device_settings::changed(&current, key, wanted) else {
                     return Value::Null;
                 };
-                // The notification centre saves them, and it comes with the window.
+                // The notification center saves them, and it comes with the window.
                 if no_window {
                     device_settings::save(&state.store, &changed);
                 } else {

@@ -858,7 +858,7 @@ enum PictureFit {
     /// [`IMAGE_MAX_AUTO_HEIGHT`]. The box holds that height before the file is decoded.
     Known { width: f32, ratio: f32 },
     /// Own aspect ratio, size known only once loaded: the height cap scales the picture down inside its box.
-    /// Two limits of the layout engine remain: a capped tall picture is centred in a box of the full width,
+    /// Two limits of the layout engine remain: a capped tall picture is centered in a box of the full width,
     /// and in a column narrower than the width the box keeps the height of the full width (a few pixels for a bar).
     Unknown(f32),
 }

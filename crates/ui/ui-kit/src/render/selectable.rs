@@ -168,7 +168,7 @@ fn paint_inline_images(
     painted
 }
 
-/// Paints the picture into a text line, centred below `top_center`. `false` until it has loaded.
+/// Paints the picture into a text line, centered below `top_center`. `false` until it has loaded.
 /// An animated picture (an org's GIF emoji) shows the frame its clock is at, and the view is
 /// woken for the next one. As GPUI's animated `img` (a GIF attachment beside the text), it holds
 /// still with reduced motion or while the window is not active; activation refreshes the window.
@@ -302,7 +302,7 @@ fn wake_for_next_frame(due: Instant, window: &Window, cx: &App) {
             Some((at, _)) if *at == due => wakeups.remove(&view),
             _ => None,
         });
-        // This task's own handle: let it go without cancelling the task that is running.
+        // This task's own handle: let it go without canceling the task that is running.
         if let Some((_, task)) = own {
             task.detach();
         }
@@ -321,7 +321,7 @@ fn emoji_scale(one_emoji_width: Pixels, side: Pixels) -> f32 {
     (side / one_emoji_width).max(1.)
 }
 
-/// Redraws each emoji glyph centred on its place in the text, scaled so one emoji is as wide
+/// Redraws each emoji glyph centered on its place in the text, scaled so one emoji is as wide
 /// as an inline image (`INLINE_IMAGE_SIZE`, at most the line height). The scale comes from a
 /// reference emoji, so a sequence the font draws as several glyphs grows wider, not smaller.
 fn paint_emoji_glyphs(

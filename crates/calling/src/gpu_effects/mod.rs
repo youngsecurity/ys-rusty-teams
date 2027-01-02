@@ -351,7 +351,7 @@ const READBACK: wgpu::BufferUsages =
     wgpu::BufferUsages::MAP_READ.union(wgpu::BufferUsages::COPY_DST);
 
 impl Shared {
-    /// A hardware adapter with compute shaders; software rasterisers are slower than the CPU path.
+    /// A hardware adapter with compute shaders; software rasterizers are slower than the CPU path.
     fn open() -> Result<Shared, GpuError> {
         if !enabled_by_env() {
             return Err(GpuError::Disabled);

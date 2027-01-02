@@ -732,7 +732,7 @@ pub trait Remote {
         Err(Error::Unsupported("message languages"))
     }
 
-    /// Whether the licence includes Copilot; `None` when Teams did not say.
+    /// Whether the license includes Copilot; `None` when Teams did not say.
     async fn copilot_licence(&self) -> Result<Option<bool>> {
         Err(Error::Unsupported("Copilot"))
     }

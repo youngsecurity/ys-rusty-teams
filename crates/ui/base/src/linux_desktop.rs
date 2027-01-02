@@ -70,7 +70,7 @@ impl Layout {
         self.data_dir.join("icons").join("hicolor")
     }
 
-    /// Where the tray's one-colour glyphs go, see `notify::platform::linux_tray`.
+    /// Where the tray's one-color glyphs go, see `notify::platform::linux_tray`.
     pub fn tray_glyph_file(&self, name: &str) -> PathBuf {
         self.icons_dir()
             .join("symbolic")
@@ -133,7 +133,7 @@ pub fn ask_again(store: &store::Store) {
     let _ = store.set_meta(DONT_ASK_META_KEY, "0");
 }
 
-/// The tray's one-colour glyph in the user's `hicolor`.
+/// The tray's one-color glyph in the user's `hicolor`.
 pub const TRAY_GLYPH_NAME: &str = "rusty-teams-tray-symbolic";
 /// Glyphs earlier versions installed. The unread one went when the tray icon took over the
 /// presence dot; it is deleted so no name the app no longer serves is left behind.

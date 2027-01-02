@@ -906,7 +906,7 @@ fn redrawn(bytes: &[u8], format: InlineFormat, scale: f64) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// A canvas blends premultiplied pixels, so a transparent pixel adds no colour of its own.
+/// A canvas blends premultiplied pixels, so a transparent pixel adds no color of its own.
 fn premultiply(pixel: &mut image::Rgba<u8>) {
     let alpha = u32::from(pixel[3]);
     for channel in &mut pixel.0[..3] {

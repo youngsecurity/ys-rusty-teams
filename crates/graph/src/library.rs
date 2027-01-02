@@ -927,7 +927,7 @@ mod tests {
             tab.commands.try_recv(),
             Err(tokio::sync::mpsc::error::TryRecvError::Empty)
         ));
-        // A pre-cancelled next file does not even issue a GET.
+        // A pre-canceled next file does not even issue a GET.
         assert!(
             !graph
                 .delete_library_file_guarded(&parent, &entry, &cancelled)

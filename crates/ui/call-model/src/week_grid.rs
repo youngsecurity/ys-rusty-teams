@@ -250,8 +250,8 @@ pub fn google_calendar_index(
         .map(|position| position + 1)
 }
 
-/// Colour position of another Outlook calendar: after every Google, CalDAV and ICS calendar,
-/// so adding these does not change the colours a user already knows.
+/// Color position of another Outlook calendar: after every Google, CalDAV and ICS calendar,
+/// so adding these does not change the colors a user already knows.
 pub fn outlook_calendar_index(
     accounts: &store::CalendarAccounts,
     calendar_id: &str,
@@ -276,7 +276,7 @@ pub fn outlook_calendar_index(
         .map(|position| position + offset)
 }
 
-/// Calendar list position that colours an event (merged events keep Outlook's colour).
+/// Calendar list position that colors an event (merged events keep Outlook's color).
 pub fn calendar_index(event: &CalendarEvent, accounts: &store::CalendarAccounts) -> usize {
     match event.source {
         chatsvc::CalendarSource::Outlook => 0,
@@ -607,7 +607,7 @@ pub struct AllDayBar {
 }
 
 /// Lays the all-day row's events of one row of days (a week) out as bars: an event listed on
-/// neighbouring days becomes one bar, and each bar takes the lowest free line. Bars that
+/// neighboring days becomes one bar, and each bar takes the lowest free line. Bars that
 /// start earlier, and among those the longer ones, take the top lines.
 pub fn all_day_bars(days: &[WeekDay]) -> Vec<AllDayBar> {
     let mut bars = Vec::new();
@@ -1200,7 +1200,7 @@ mod tests {
         assert_eq!(calendar_index(&google, &accounts), 2);
         assert_eq!(calendar_index(&event(9, 0, 30), &accounts), 0);
 
-        // Other Outlook calendars come after Google, CalDAV and ICS: those keep their colours.
+        // Other Outlook calendars come after Google, CalDAV and ICS: those keep their colors.
         let mut accounts = accounts;
         accounts.outlook_calendars = vec![
             store::OutlookCalendarInfo::new("holidays", "Holidays", false),

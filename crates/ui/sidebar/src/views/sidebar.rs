@@ -376,7 +376,7 @@ fn lists_channels(tab: SidebarTab, state: &AppState) -> bool {
     }
 }
 
-/// The filter button above a list. The same kind of button as its neighbours, so that they
+/// The filter button above a list. The same kind of button as its neighbors, so that they
 /// all react to the pointer alike.
 fn filter_button(id: &'static str, glyph: IconName, active: bool, label: String) -> Button {
     Button::new(id)

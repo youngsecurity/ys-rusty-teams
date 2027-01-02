@@ -209,7 +209,7 @@ fn badge_font(window: &Window) -> Font {
     font
 }
 
-/// Pen origin on the baseline that puts the ink centre of `text` on the centre of `bounds`.
+/// Pen origin on the baseline that puts the ink center of `text` on the center of `bounds`.
 pub fn badge_text_origin(
     window: &Window,
     text: &str,
@@ -224,7 +224,7 @@ pub fn badge_text_origin(
     )
 }
 
-/// Horizontal ink centre from the pen origin, and the cap height.
+/// Horizontal ink center from the pen origin, and the cap height.
 pub fn badge_ink_centre(window: &Window, text: &str, font_size: f32) -> (f32, f32) {
     let text_system = window.text_system();
     let font_id = text_system.resolve_font(&badge_font(window));

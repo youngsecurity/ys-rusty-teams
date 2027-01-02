@@ -88,7 +88,7 @@ impl Printer {
     }
 }
 
-/// A text of Teams must not move the cursor or colour the terminal, and stays on its line.
+/// A text of Teams must not move the cursor or color the terminal, and stays on its line.
 pub fn plain(text: &str) -> String {
     text.chars()
         .map(|character| match character {

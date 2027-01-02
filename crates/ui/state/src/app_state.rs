@@ -326,7 +326,7 @@ pub struct AppState {
     /// Copilot answered that this account may not write with it. Counts only while
     /// `copilot_licence` is unknown.
     pub copilot_refused: bool,
-    /// Whether the licence includes Copilot: what Teams last said, `None` before it ever did.
+    /// Whether the license includes Copilot: what Teams last said, `None` before it ever did.
     pub copilot_licence: Option<bool>,
     pub directory: Directory,
     pub collapsed: HashSet<String>,

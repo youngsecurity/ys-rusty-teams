@@ -529,7 +529,7 @@ pub enum ReviewedChange {
     Respond(MeetingResponse),
     DeleteMeeting {
         meeting: ChosenMeeting,
-        /// It is cancelled for everybody who is invited.
+        /// It is canceled for everybody who is invited.
         cancels: bool,
     },
     ForwardMeeting(MeetingForward),

@@ -350,12 +350,12 @@ pub(crate) fn listener_runs_profile(
 
 /// Whether `pid` runs as this user. `kill(pid, 0)` fails for another user's process, so a PID
 /// taken over by another user never passes. Inside the Flatpak the PID is the host's and
-/// cannot be signalled from the sandbox, and Windows is not told here.
+/// cannot be signaled from the sandbox, and Windows is not told here.
 pub(crate) fn alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
         !crate::host::in_flatpak()
-            // SAFETY: signal 0 sends nothing; it only checks that the process may be signalled.
+            // SAFETY: signal 0 sends nothing; it only checks that the process may be signaled.
             && i32::try_from(pid).is_ok_and(|pid| pid > 0 && unsafe { libc::kill(pid, 0) } == 0)
     }
     #[cfg(not(unix))]

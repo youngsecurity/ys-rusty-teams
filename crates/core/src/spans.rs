@@ -1112,7 +1112,7 @@ pub fn parse_color(value: &str) -> Option<u32> {
         .or_else(|| value.strip_prefix("rgb("))
         .and_then(|rest| rest.strip_suffix(')'))
     {
-        // Fully transparent is no colour, as in a browser.
+        // Fully transparent is no color, as in a browser.
         if arguments.split(',').nth(3).is_some_and(|alpha| {
             let alpha = alpha.trim();
             alpha

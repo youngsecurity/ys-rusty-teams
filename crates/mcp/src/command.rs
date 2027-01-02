@@ -3515,7 +3515,7 @@ impl Commands {
         )
     }
 
-    /// A meeting the user may change: an own one that is not cancelled.
+    /// A meeting the user may change: an own one that is not canceled.
     async fn own_meeting(&self, meeting: &str) -> Result<Invitation, Failure> {
         let found = self.invitation(meeting).await?;
         if found.cancelled {

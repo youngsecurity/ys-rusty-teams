@@ -241,7 +241,7 @@ pub(crate) fn is_app_url(url: &str) -> bool {
     https_host(url).is_some_and(|host| app_host(&host))
 }
 
-/// Other https pages that may be the organisation's identity provider, while none of `apps`
+/// Other https pages that may be the organization's identity provider, while none of `apps`
 /// has a tab. They count only when their tab started on Teams.
 pub(crate) fn provider_candidates<'a>(tabs: &'a [Tab], apps: &[App]) -> Vec<&'a Tab> {
     if tabs

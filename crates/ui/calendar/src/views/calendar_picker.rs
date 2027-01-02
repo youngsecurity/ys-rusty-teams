@@ -738,7 +738,7 @@ fn color_swatches(app: &Entity<CalendarState>, id: &str, picked: Option<u32>) ->
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        // The picked colour stands in a ring.
+                        // The picked color stands in a ring.
                         .when(picked == Some(color), |swatch| swatch.bg(theme::text()))
                         .hover(|swatch| swatch.opacity(0.85))
                         .child(
@@ -1061,7 +1061,7 @@ fn calendar_row(
         )
 }
 
-/// Check box in the calendar's colour: filled with a tick when on, a dash when partly on.
+/// Check box in the calendar's color: filled with a tick when on, a dash when partly on.
 fn check_box(check: GroupCheck, color: Hsla) -> Div {
     div()
         .size(px(CHECK_SIZE))
@@ -1083,7 +1083,7 @@ fn check_box(check: GroupCheck, color: Hsla) -> Div {
                     .rounded_full()
                     .bg(theme::on_accent()),
             ),
-            // Lines stay soft: an empty box is a light fill of the calendar colour.
+            // Lines stay soft: an empty box is a light fill of the calendar color.
             GroupCheck::None => check_box.bg(color.opacity(0.22)),
         })
 }

@@ -190,7 +190,7 @@ pub fn marks_style(
     (text, ranges)
 }
 
-/// Every emoji of `text` in the app's color emoji font, one decoration per run of neighbouring
+/// Every emoji of `text` in the app's color emoji font, one decoration per run of neighboring
 /// emoji. Left to the system fallback, an installed font such as DejaVu Sans can win and draw it
 /// without color. Put them before the code font: emoji in code keep their color, as when sent.
 pub fn emoji_fonts(text: &str) -> Vec<TextDecoration> {

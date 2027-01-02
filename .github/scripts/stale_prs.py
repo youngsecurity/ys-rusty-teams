@@ -10,7 +10,7 @@ a review reply or reopening. Labels, bot comments and maintainer comments do not
   maintainer can find the code later and finish it.
 - Author activity after the warning removes `stale`.
 
-PRs by maintainers and bots, and PRs labelled `keep open`, are never touched. `--dry-run` prints what would happen and changes nothing.
+PRs by maintainers and bots, and PRs labeled `keep open`, are never touched. `--dry-run` prints what would happen and changes nothing.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def close_text(author: str) -> str:
     return (
         f"{MARKER}\n@{author} closing this because it has been waiting on you for four weeks. "
         f"Thanks for the work! The code stays here: reopen it or open a new PR when you pick it up "
-        f"again. It is labelled `{LABEL_CLOSED}` so maintainers can find it and finish it if it is "
+        f"again. It is labeled `{LABEL_CLOSED}` so maintainers can find it and finish it if it is "
         f"still useful."
     )
 

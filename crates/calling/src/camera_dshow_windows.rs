@@ -51,7 +51,7 @@ use crate::video_quality::VideoQuality;
 
 const WAIT_SLICE: Duration = Duration::from_millis(50);
 
-/// COM apartment guard. Tolerates callers that already initialised an STA
+/// COM apartment guard. Tolerates callers that already initialized an STA
 /// apartment on the current thread (`RPC_E_CHANGED_MODE`).
 struct ComApartment {
     uninitialize: bool,
@@ -1176,7 +1176,7 @@ struct OutputPinCandidate {
 }
 
 /// Returns candidate video output pins ordered by preference:
-/// `PIN_CATEGORY_CAPTURE` > `PIN_CATEGORY_PREVIEW` > uncategorised video pins.
+/// `PIN_CATEGORY_CAPTURE` > `PIN_CATEGORY_PREVIEW` > uncategorized video pins.
 /// Still-image (`PIN_CATEGORY_STILL`) and non-video (e.g. audio) pins are excluded.
 fn find_video_output_pins(filter: &IBaseFilter) -> Result<Vec<OutputPinCandidate>, String> {
     unsafe {

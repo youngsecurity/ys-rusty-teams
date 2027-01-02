@@ -1337,7 +1337,7 @@ fn pasted_html(html: &str) -> String {
         .to_html()
 }
 
-/// A work item link copied from a tracker page: the title's span carries the page's colours.
+/// A work item link copied from a tracker page: the title's span carries the page's colors.
 /// Teams drops them; the cases match what its compose box kept for the same paste.
 #[test]
 fn a_pasted_page_background_is_not_a_highlight() {
@@ -1364,7 +1364,7 @@ fn a_pasted_page_background_is_not_a_highlight() {
     }
 }
 
-/// An inner colour that Teams keeps wins over the outer one; one it drops leaves the outer.
+/// An inner color that Teams keeps wins over the outer one; one it drops leaves the outer.
 #[test]
 fn a_pasted_inner_colour_wins_over_the_outer_one() {
     let link = "<a href=\"https://example.com\">link</a> ";
@@ -1508,7 +1508,7 @@ fn pasted_colours_snap_to_the_teams_palettes() {
         "<p><a href=\"https://example.com\">link</a> \
          <span style=\"background-color:#E5F18F;\">a b</span></p>"
     );
-    // Neighbours that snap to one colour become one span; a bare `<mark>` is plain text.
+    // Neighbors that snap to one color become one span; a bare `<mark>` is plain text.
     assert_eq!(
         pasted_html(&format!(
             "{link}<span style=\"background:#ffff00\">a</span>\

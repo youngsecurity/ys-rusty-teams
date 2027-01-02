@@ -924,7 +924,7 @@ mod tests {
         let (width, height, stride_pixels, buffer_height) = (4u32, 4u32, 6u32, 6u32);
         let row_bytes = (stride_pixels * 4) as usize;
         let mut bgra = vec![0u8; row_bytes * buffer_height as usize];
-        // Put grey in the bottom padding rows to prove they are skipped.
+        // Put gray in the bottom padding rows to prove they are skipped.
         bgra[..2 * row_bytes].fill(128);
         for row in 4..6 {
             for col in 0..width as usize {

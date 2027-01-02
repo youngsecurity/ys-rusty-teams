@@ -3,7 +3,7 @@
 //! WebRTC opens the capture device on its worker thread, the thread that also applies SDP and
 //! starts the playout. A USB headset can take seconds to open, so the call would wait for it.
 //! While this stream is held, Windows already has the endpoint set up, which should make the
-//! open on the worker thread short. The stream is only initialised, never started: it captures
+//! open on the worker thread short. The stream is only initialized, never started: it captures
 //! nothing.
 
 use std::sync::{Arc, Weak, mpsc};

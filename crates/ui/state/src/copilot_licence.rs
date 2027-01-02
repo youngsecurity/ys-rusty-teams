@@ -218,7 +218,7 @@ mod tests {
         }
     }
 
-    /// The button once the account's licence turned from `!licensed` to `licensed` and `event`
+    /// The button once the account's license turned from `!licensed` to `licensed` and `event`
     /// brought the news.
     fn button_after(
         licensed: bool,

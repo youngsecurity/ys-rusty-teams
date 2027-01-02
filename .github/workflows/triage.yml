@@ -2,7 +2,7 @@
 # An edited issue gets the labels its new text changes, and the needs-info request updated.
 # A pull request gets its platform labels from the `Affects:` line, also after an edit.
 # A new issue also gets a model's suggestion (ai_triage.py) where the rules leave a gap.
-# pull_request_target so a fork PR is labelled without running the PR's code.
+# pull_request_target so a fork PR is labeled without running the PR's code.
 # It checks out main only and reads the issue or PR through the API.
 name: Triage
 

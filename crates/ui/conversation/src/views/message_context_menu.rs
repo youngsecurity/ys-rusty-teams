@@ -103,7 +103,7 @@ fn animated_reaction(button: AnyElement, index: usize, serial: u64) -> AnyElemen
         .into_any_element()
 }
 
-/// Telegram's behaviour in our look: reactions above the cursor, the menu below; near the bottom edge it turns upside down.
+/// Telegram's behavior in our look: reactions above the cursor, the menu below; near the bottom edge it turns upside down.
 pub fn message_context_menu(
     mut menu: MessageMenu,
     open: &OpenContextMenu,

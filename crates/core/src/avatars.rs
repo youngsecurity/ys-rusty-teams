@@ -72,7 +72,7 @@ pub struct GroupPicture {
     pub jpeg: Vec<u8>,
 }
 
-/// Bounded decode of the chosen file, centre-cropped to a square and scaled down until AMS takes it.
+/// Bounded decode of the chosen file, center-cropped to a square and scaled down until AMS takes it.
 pub fn prepare_group_picture(bytes: &[u8]) -> Result<GroupPicture> {
     if bytes.len() > MAX_GROUP_PICTURE_BYTES {
         return Err(Error::ChatPicture("the picture is larger than 4 MB"));

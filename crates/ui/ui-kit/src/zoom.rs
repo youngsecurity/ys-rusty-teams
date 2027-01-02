@@ -220,7 +220,7 @@ impl Platform for ZoomPlatform {
         app_base::app_quit::mark();
         // AppKit already waits for an answer (a Dock quit, log out): answer yes, from a
         // task (see `app_quit::answer`), instead of a second `terminate:` inside the
-        // waiting one, which is undocumented AppKit behaviour. A `terminate:` already on
+        // waiting one, which is undocumented AppKit behavior. A `terminate:` already on
         // its way finds the mark above and goes through at once.
         if app_base::app_quit::answer(true, |reply| {
             self.shared

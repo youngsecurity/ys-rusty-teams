@@ -136,7 +136,7 @@ pub fn person_avatar(
 }
 
 /// `person_avatar` that fills the box it sits in, so layout rounds it together with that box. A
-/// fixed size rounds to whole device pixels on its own and can sit a device pixel off centre in a
+/// fixed size rounds to whole device pixels on its own and can sit a device pixel off center in a
 /// ring. `size` only sets the initials' text.
 pub fn person_avatar_filling(
     directory: &Directory,
