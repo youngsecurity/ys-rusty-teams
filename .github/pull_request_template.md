@@ -9,7 +9,7 @@
 -->
 
 <!-- Every change to UI code: one shot of the changed area, taken with demo data (`cargo run -p app -- --demo` or `scripts/headless-shot.sh`), never a real account.
-     Embed it as ![what it shows](https://github.com/user-attachments/assets/...). No visible change? Tick the box and say why. -->
+     Embed it as ![what it shows](https://github.com/user-attachments/assets/...). No visible change? Check the box and say why. -->
 
 - [ ] No visible change:
 

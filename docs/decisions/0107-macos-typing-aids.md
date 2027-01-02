@@ -7,7 +7,7 @@ date: 2026-12-27
 
 ## Context
 
-On a Mac, text fields correct typos, start sentences with a capital letter, turn two spaces into a full stop and expand the user's own text replacements. The app draws its text fields itself, so macOS does none of that there ([#1775](https://github.com/danieldaeschle/rusty-teams/issues/1775)).
+On a Mac, text fields correct typos, start sentences with a capital letter, turn two spaces into a period and expand the user's own text replacements. The app draws its text fields itself, so macOS does none of that there ([#1775](https://github.com/danieldaeschle/rusty-teams/issues/1775)).
 
 ## Decision
 

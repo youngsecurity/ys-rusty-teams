@@ -43,8 +43,8 @@ Open a PR ready for review once it is done, not as a draft: a draft is not revie
 | Title | `type(scope): message`, from the user's view |
 | Template | Summary, AI model, Tests and Review filled in, not just the hints |
 | Problem | No link to an issue (`#123`, `Closes #123`, `Part of #123` or the issue URL): a Problem section says what is wrong or missing, when a user hits it (steps or when/then) and what should happen instead |
-| Issue first | A `feat` PR links an issue labelled `status: accepted`. Any link counts, `Closes` is not needed |
-| Screenshot | A change to UI code (`views/`, `settings/` and `agents/` in `app` and the feature crates, toasts and call cards in `notify/`, `crates/ui/ui-kit/src/`, `locales/`) shows the changed area with demo data, or ticks "No visible change" with a reason |
+| Issue first | A `feat` PR links an issue labeled `status: accepted`. Any link counts, `Closes` is not needed |
+| Screenshot | A change to UI code (`views/`, `settings/` and `agents/` in `app` and the feature crates, toasts and call cards in `notify/`, `crates/ui/ui-kit/src/`, `locales/`) shows the changed area with demo data, or checks the "No visible change" box with a reason |
 | Tests | What ran and what did not. A change under `crates/` or `vendor/` names the app version and the OS with its version (`Tested: 0.6.1 on Linux (Fedora 43)`, not only `on Linux`). A change to Windows-only code says whether it was built on Windows |
 | Affects | A change under `crates/` or `vendor/` says on which systems the app changes: `Affects: all`, a list (`Affects: Linux, macOS`), or `Affects: none` for a refactor or test nobody notices. The triage bot sets the `platform:` labels from it |
 | Review | At least two independent reviews, each finding fixed or answered |
@@ -88,13 +88,13 @@ A new dependency must have a license from the `allow` list in [deny.toml](deny.t
 
 ## Translations
 
-App strings are `crates/ui/base/locales/<code>.yml`. `en.yml` is the source. Copy it to a new code, translate the values, and leave the keys and `%{placeholders}` as they are. Keep each value on one line. A new language may start incomplete: add it to `PARTIAL_LOCALES` in `crates/ui/base/src/ui_locale.rs`, and its missing keys stay English. Every other language has every key, and a test keeps it that way: **a change that adds a key to `en.yml` adds it to each complete language too.** Once a partial language has every key, the test asks you to take it off the list. Set `meta.native_name` to the language's own name (`Français`, not `French` and not `English`). Settings lists every language file under that name. A debug build (`cargo run -p app`) reads the files when it starts, so a changed text needs a restart, not a rebuild. German in this repository uses Swiss spelling (`ss`, never `ß`).
+App strings are `crates/ui/base/locales/<code>.yml`. `en.yml` is the source, written in US English (`color`, `canceled`, `organizer`). Copy it to a new code, translate the values, and leave the keys and `%{placeholders}` as they are. Keep each value on one line. A new language may start incomplete: add it to `PARTIAL_LOCALES` in `crates/ui/base/src/ui_locale.rs`, and its missing keys stay English. Every other language has every key, and a test keeps it that way: **a change that adds a key to `en.yml` adds it to each complete language too.** Once a partial language has every key, the test asks you to take it off the list. Set `meta.native_name` to the language's own name (`Français`, not `French` and not `English`). Settings lists every language file under that name. A debug build (`cargo run -p app`) reads the files when it starts, so a changed text needs a restart, not a rebuild. German in this repository uses Swiss spelling (`ss`, never `ß`).
 
 ## Code
 
 - Every feature has its own crate. The layers and their rules are in [AGENTS.md](AGENTS.md#crate-layers).
 - Small modules, full variable names (`request_id`, not `rid`).
-- Comments only where the code cannot show the reason: ordering, timing, a workaround for outside behaviour.
+- Comments only where the code cannot show the reason: ordering, timing, a workaround for outside behavior.
 - Every non-Graph endpoint sits behind its own named module.
 
 ## UI

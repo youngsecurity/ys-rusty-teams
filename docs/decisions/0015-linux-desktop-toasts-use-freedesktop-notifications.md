@@ -11,11 +11,11 @@ Message, ring, and meeting toasts on Windows are GPUI popup windows placed with 
 
 ## Decision
 
-On Linux, toasts go through `org.freedesktop.Notifications`. Show/hide rules, texts, and actions stay the same as the Windows card. The app keeps playing its own notification and ring tones and asks the shell to stay silent. Leaving a notification in the desktop history after the popup times out, honouring desktop Do not disturb via `Inhibited` when present, and attaching a sender avatar when available are intentional extras beyond the Windows card. macOS stays stubbed until a separate change. Windows keeps the GPUI card.
+On Linux, toasts go through `org.freedesktop.Notifications`. Show/hide rules, texts, and actions stay the same as the Windows card. The app keeps playing its own notification and ring tones and asks the shell to stay silent. Leaving a notification in the desktop history after the popup times out, honoring desktop Do not disturb via `Inhibited` when present, and attaching a sender avatar when available are intentional extras beyond the Windows card. macOS stays stubbed until a separate change. Windows keeps the GPUI card.
 
 ## Consequences
 
 - Linux users get corner notifications on KDE and GNOME without a second UI toolkit path.
-- Behaviour can differ by shell (history, inline reply, Do not disturb property).
+- Behavior can differ by shell (history, inline reply, Do not disturb property).
 - Without a notification daemon the app logs once and still plays sounds.
 - A future macOS path should follow the same “OS surface, shared policy” split.

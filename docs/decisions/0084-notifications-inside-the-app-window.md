@@ -19,5 +19,5 @@ Every notification card is a window of its own, and some compositors tile such w
 
 ## Consequences
 
-- The cards are only seen while the main window is on screen. When it is hidden to the tray or minimised, there is no popup, only the sound and flash.
+- The cards are only seen while the main window is on screen. When it is hidden to the tray or minimized, there is no popup, only the sound and flash.
 - Desktop banners published before the setting was turned on are left to the notification center, like any banner that has timed out.

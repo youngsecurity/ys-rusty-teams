@@ -7,7 +7,7 @@ date: 2026-12-10
 
 ## Context
 
-A laptop's mic-mute key does not reach the app as a key. The desktop takes it and flips the mute switch of the default source in PulseAudio or PipeWire. A call that ignores the switch shows "unmuted" while nobody hears the user, and the key that mutes every other app does nothing visible here. The report behind this change says Teams in the browser follows the key; there is no Microsoft documentation for it, so the behaviour here is an extra, not a copy.
+A laptop's mic-mute key does not reach the app as a key. The desktop takes it and flips the mute switch of the default source in PulseAudio or PipeWire. A call that ignores the switch shows "unmuted" while nobody hears the user, and the key that mutes every other app does nothing visible here. The report behind this change says Teams in the browser follows the key; there is no Microsoft documentation for it, so the behavior here is an extra, not a copy.
 
 Options were: bind the key in the app (the desktop already owns it), keep both switches in step in both directions (the call's mute button would then mute the microphone for every other app), or follow the system switch one way.
 

@@ -8,7 +8,7 @@ superseded-by:
 
 ## Context
 
-Issue #1019 step 5 asks for `follow_up(conversation_id, after, prompt)`: when nobody replied after the given time, rusty-teams starts an agent run with the prompt, shown and cancellable in the Agents view, dropped when a reply comes. `schedule_wakeup` already resumes a session rusty-teams started after a delay, survives a restart, and is refused when the agent cannot be resumed.
+Issue #1019 step 5 asks for `follow_up(conversation_id, after, prompt)`: when nobody replied after the given time, rusty-teams starts an agent run with the prompt, shown and cancelable in the Agents view, dropped when a reply comes. `schedule_wakeup` already resumes a session rusty-teams started after a delay, survives a restart, and is refused when the agent cannot be resumed.
 
 ## Decision
 
@@ -16,4 +16,4 @@ Issue #1019 step 5 asks for `follow_up(conversation_id, after, prompt)`: when no
 
 ## Consequences
 
-A follow-up whose session was dismissed or stopped is cancelled with it, like a wake-up. The live message path drops a follow-up early when a reply arrives, and firing first loads the newest messages of the conversation and then checks the store for anybody else's message after the base message, which catches replies that landed while the app was closed. Without a connection a due follow-up waits. A reply created before the base message does not drop it. Two sessions can follow up the same conversation; uniqueness is per session, like wake-ups. The prompt is replayed as untrusted data from an earlier turn, like a wake-up reminder.
+A follow-up whose session was dismissed or stopped is canceled with it, like a wake-up. The live message path drops a follow-up early when a reply arrives, and firing first loads the newest messages of the conversation and then checks the store for anybody else's message after the base message, which catches replies that landed while the app was closed. Without a connection a due follow-up waits. A reply created before the base message does not drop it. Two sessions can follow up the same conversation; uniqueness is per session, like wake-ups. The prompt is replayed as untrusted data from an earlier turn, like a wake-up reminder.

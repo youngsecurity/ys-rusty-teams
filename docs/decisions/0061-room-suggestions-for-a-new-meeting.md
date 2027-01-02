@@ -18,5 +18,5 @@ The new meeting form of the Teams web client suggests three rooms with their ava
 
 ## Consequences
 
-- Both can differ from Teams. A source for the Teams behaviour replaces this record.
+- Both can differ from Teams. A source for the Teams behavior replaces this record.
 - A room can still decline. Outlook reports that by mail and in the event, as for any invitation; the form does not wait for the answer.

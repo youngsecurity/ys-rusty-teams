@@ -15,7 +15,7 @@ Options were: keep the thumbnail list everywhere, or ask the desktop to pick the
 
 Under Wayland (`WAYLAND_DISPLAY` set, even if `DISPLAY` is also set) and on macOS, the share menu offers two actions and no thumbnails: entire screen, or a window. Each action opens the system dialog (ScreenCast portal, or ScreenCaptureKit). The desktop draws that dialog.
 
-After the user confirms, frames use the existing share pipeline (banner, stop, stage). Cancelling leaves the call up and shows no error. If the portal or the macOS capture path is missing, the app says so.
+After the user confirms, frames use the existing share pipeline (banner, stop, stage). Canceling leaves the call up and shows no error. If the portal or the macOS capture path is missing, the app says so.
 
 Sharing the entire screen moves this app's own window aside so it is not in the capture. Windows and plain X11 keep the thumbnail list.
 

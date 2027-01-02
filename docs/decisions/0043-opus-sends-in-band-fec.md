@@ -8,7 +8,7 @@ superseded-by:
 
 ## Context
 
-libwebrtc switches on Opus in-band FEC only when the remote fmtp says `useinbandfec=1`. Teams answers Opus with `usedtx=1` at most, to Teams web as well, so Chrome in Teams web sends no FEC. Lost packets then become concealment clicks for the people we talk to. The options were to keep the Teams web behaviour or to switch FEC on in the fmtp we hand our own encoder.
+libwebrtc switches on Opus in-band FEC only when the remote fmtp says `useinbandfec=1`. Teams answers Opus with `usedtx=1` at most, to Teams web as well, so Chrome in Teams web sends no FEC. Lost packets then become concealment clicks for the people we talk to. The options were to keep the Teams web behavior or to switch FEC on in the fmtp we hand our own encoder.
 
 ## Decision
 

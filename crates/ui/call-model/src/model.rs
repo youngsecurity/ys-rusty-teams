@@ -1920,7 +1920,7 @@ mod tests {
             notice(EndReason::Remote(EndKind::Normal), None),
             "Call ended"
         );
-        assert_eq!(notice(EndReason::Cancelled, None), "Call cancelled");
+        assert_eq!(notice(EndReason::Cancelled, None), "Call canceled");
         assert_eq!(notice(EndReason::Dropped, elapsed), "Call dropped");
         assert_eq!(
             notice(EndReason::Failed("no route".into()), None),

@@ -8,7 +8,7 @@ superseded-by:
 
 ## Context
 
-Teams underlines misspelled words in the compose box and offers corrections on right-click. Teams has the switch in Settings > General; here it has its own Spell check section there. A native client has to bring its own checker. [#334](https://github.com/danieldaeschle/rusty-teams/issues/334) asks for the same behaviour.
+Teams underlines misspelled words in the compose box and offers corrections on right-click. Teams has the switch in Settings > General; here it has its own Spell check section there. A native client has to bring its own checker. [#334](https://github.com/danieldaeschle/rusty-teams/issues/334) asks for the same behavior.
 
 Options: call each OS spell checker (Windows `ISpellChecker`, macOS `NSSpellChecker`, nothing common on Linux); bundle dictionaries in the binary; or read Hunspell dictionaries with a pure Rust checker, from the system where they exist and downloaded otherwise.
 
