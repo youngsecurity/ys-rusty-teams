@@ -19,7 +19,7 @@ pub struct SystemMic {
     headset: Option<(u64, app_desktop::windows_headset::HeadsetWatch)>,
     /// The switch as last read; a call that starts later mutes when it is on.
     system_muted: bool,
-    /// Calls muted by this switch, with the number of outstanding Mute acknowledgements.
+    /// Calls muted by this switch, with the number of outstanding Mute acknowledgments.
     /// With the switch off, remaining entries await media resume.
     by_switch: HashMap<u64, usize>,
 }

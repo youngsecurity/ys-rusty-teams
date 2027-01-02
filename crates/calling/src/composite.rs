@@ -208,7 +208,7 @@ impl PersonGrid {
     }
 }
 
-/// Normalised convolution: only pixels the matte calls background count, so the person never bleeds into it.
+/// Normalized convolution: only pixels the matte calls background count, so the person never bleeds into it.
 fn background_estimate(
     plane: &[u8],
     stride: usize,

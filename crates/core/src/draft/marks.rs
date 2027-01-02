@@ -94,7 +94,7 @@ impl Draft {
             size.map(MarkKind::Size),
         );
     }
-    /// `None` is Automatic: the font colour on `range` is removed.
+    /// `None` is Automatic: the font color on `range` is removed.
     pub fn set_color(&mut self, range: Range<usize>, color: Option<u32>) {
         self.set_exclusive(range, &MarkKind::Color(0), color.map(MarkKind::Color));
     }
@@ -106,7 +106,7 @@ impl Draft {
             color.map(MarkKind::Highlight),
         );
     }
-    /// The colour of `marker`'s kind that covers all of `range`.
+    /// The color of `marker`'s kind that covers all of `range`.
     pub fn color_in(&self, range: Range<usize>, marker: &MarkKind) -> Option<u32> {
         self.marks
             .iter()

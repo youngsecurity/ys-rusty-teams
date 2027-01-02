@@ -292,7 +292,7 @@ pub fn localize_notice(payload: &str) -> String {
     }
 }
 
-/// Held by a test that reads or sets the UI language. It serialises such tests (the language of
+/// Held by a test that reads or sets the UI language. It serializes such tests (the language of
 /// `gpui_kit` is global) and keeps the catalog language on this thread, starting in English.
 #[doc(hidden)]
 pub struct LocaleTestGuard {

@@ -17,8 +17,8 @@ Options were:
 ## Decision
 
 - Add a **Calendar details** toggle under Settings > MCP and CLI, off by default (`AgentPolicy::calendar_details`).
-- With the toggle off, `list_meetings` keeps its existing output and omits cancelled events.
-- With the toggle on, `list_meetings` also returns `id`, `ical_uid`, `event_type`, `series`, `series_master_id`, `is_series_master`, `cancelled`, `last_modified`, `time_zone`, `show_as`, `sensitivity`, `location`, plain-text `description`, and `attendees` (name, address, response, required). Cancelled events are included with `cancelled: true`.
+- With the toggle off, `list_meetings` keeps its existing output and omits canceled events.
+- With the toggle on, `list_meetings` also returns `id`, `ical_uid`, `event_type`, `series`, `series_master_id`, `is_series_master`, `cancelled`, `last_modified`, `time_zone`, `show_as`, `sensitivity`, `location`, plain-text `description`, and `attendees` (name, address, response, required). Canceled events are included with `cancelled: true`.
 - Missing body or attendee details are filled from the event's existing detail endpoint when the toggle is on; one failed detail request keeps the list fields for that event.
 - The description is the full event body as plain text (capped at the calendar peek preview's 4,000 characters), falling back to `body_preview` when no body HTML exists.
 - The tool description and server instructions warn that descriptions, locations, and attendee names and addresses are untrusted content.
@@ -26,6 +26,6 @@ Options were:
 
 ## Consequences
 
-- Syncs can match events across runs by `ical_uid` and see deletions through cancelled events without joining the shared calendar as a separate source.
-- Enabling the permission adds one detail request per visible event, including cancelled events so their `ical_uid` can be filled, while listing meetings.
+- Syncs can match events across runs by `ical_uid` and see deletions through canceled events without joining the shared calendar as a separate source.
+- Enabling the permission adds one detail request per visible event, including canceled events so their `ical_uid` can be filled, while listing meetings.
 - The shared calendar permission alone does not expose attendee details or message bodies to agents.

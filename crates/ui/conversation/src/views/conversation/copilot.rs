@@ -80,7 +80,7 @@ impl ConversationView {
         }
     }
 
-    /// An open pane keeps its button, so an answer about the licence never takes a chat away.
+    /// An open pane keeps its button, so an answer about the license never takes a chat away.
     pub(super) fn copilot_offered(&self, cx: &App) -> bool {
         self.copilot_chat_id().is_some()
             && (self.copilot.open || crate::agents::writer_available(self.app.read(cx), cx))

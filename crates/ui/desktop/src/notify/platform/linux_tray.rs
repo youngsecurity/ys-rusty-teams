@@ -19,9 +19,9 @@ use app_base::linux_desktop::{
 };
 
 const TRAY_ICON_SIZES: [u32; 3] = [22, 32, 64];
-/// A one-colour glyph the tray host paints in the panel's text colour: Plasma through the
+/// A one-color glyph the tray host paints in the panel's text color: Plasma through the
 /// `ColorScheme-Text` class, GTK hosts through the `-symbolic` name. An icon theme without
-/// `FollowsColorScheme` shows the colour in the file, which is light for the dark panel most
+/// `FollowsColorScheme` shows the color in the file, which is light for the dark panel most
 /// desktops have. It carries no presence, so it only serves a presence nobody knows yet.
 const SYMBOLIC_GLYPH: &str = include_str!("tray-symbolic.svg");
 
@@ -58,7 +58,7 @@ struct Item {
     /// The app icon at every tray size, before the presence dot goes on.
     base: Vec<image::RgbaImage>,
     /// The host may get the name of the symbolic glyph. False when the glyph could not be
-    /// written or the user chose another app icon: the host then shows the coloured pixmap.
+    /// written or the user chose another app icon: the host then shows the colored pixmap.
     symbolic: bool,
 }
 
@@ -142,7 +142,7 @@ impl ksni::Tray for Item {
         Category::Communications
     }
 
-    /// Empty for a presence the host must see in colour, and for an icon with no glyph at all.
+    /// Empty for a presence the host must see in color, and for an icon with no glyph at all.
     /// Either way the host falls back to the pixmap.
     fn icon_name(&self) -> String {
         if !self.symbolic || presence_dot(self.presence).is_some() {
@@ -384,7 +384,7 @@ mod tests {
         assert!(write_symbolic_icon(&layout).unwrap());
         // An unchanged file is left alone, so the host's icon cache stays valid.
         assert!(!write_symbolic_icon(&layout).unwrap());
-        // Both kinds of host must be able to recolour the glyph.
+        // Both kinds of host must be able to recolor the glyph.
         assert!(TRAY_GLYPH_NAME.ends_with("-symbolic"));
         assert!(
             SYMBOLIC_GLYPH.contains("current-color-scheme")
@@ -429,7 +429,7 @@ mod tests {
 
         let unknown = item(true, TrayPresenceKind::Unknown);
         assert_eq!(unknown.icon_name(), "rusty-teams-tray-symbolic");
-        // A one-colour glyph takes the panel's colour, so a known presence needs the pixmap.
+        // A one-color glyph takes the panel's color, so a known presence needs the pixmap.
         let available = item(true, TrayPresenceKind::Available);
         assert!(available.icon_name().is_empty());
         let chosen_icon = item(false, TrayPresenceKind::Unknown);
@@ -512,7 +512,7 @@ mod tests {
         for (icon, plain) in available.iter().zip(&plain) {
             let mut edges = 0;
             for (pixel, under) in icon.data.chunks_exact(4).zip(plain.data.chunks_exact(4)) {
-                // A hard cutoff leaves every pixel either untouched or exactly the dot colour.
+                // A hard cutoff leaves every pixel either untouched or exactly the dot color.
                 if pixel == under || pixel == flat.as_slice() {
                     continue;
                 }

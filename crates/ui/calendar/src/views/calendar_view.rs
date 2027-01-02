@@ -1058,7 +1058,7 @@ impl CalendarView {
             })
     }
 
-    /// Day number above the full weekday name; today in the accent colour with its bar.
+    /// Day number above the full weekday name; today in the accent color with its bar.
     fn day_headers(
         &self,
         panels: &[Panel],
@@ -1147,7 +1147,7 @@ impl CalendarView {
             ))
     }
 
-    /// Name of each calendar in its colour, with the X that hides it. A narrow window has no
+    /// Name of each calendar in its color, with the X that hides it. A narrow window has no
     /// calendar list to bring one back, so no X either.
     fn panel_titles(&self, panels: &[Panel], compact: bool, gutter: f32) -> impl IntoElement {
         h_flex()

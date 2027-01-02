@@ -8,7 +8,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 |---|---|
 | Content of a screen | Same elements, same order, same states, same meaning of icons as the Teams web client. |
 | Texts | Teams strings from the bundle, in the account's Teams language. Own features get own texts in the same tone. |
-| Behaviour | Click paths, shortcuts, defaults, when toasts and badges appear: as in Teams. Extras only additive, never replacing a Teams behaviour. |
+| Behavior | Click paths, shortcuts, defaults, when toasts and badges appear: as in Teams. Extras only additive, never replacing a Teams behavior. |
 | Data in the account | Same endpoints and payloads for every write. Settings Teams knows are saved to the Teams account where Teams saves them, never only locally. |
 | What others see | Message formats, reactions, presence, call signaling: indistinguishable from Teams. |
 
@@ -17,14 +17,14 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Area | Allowed |
 |---|---|
 | Look | Colors, spacing, islands, radii, theme (`docs/design/islands/SPEC.md`). |
-| Data source | Microsoft Graph first, it is the official API and the path for a future registered client. Results and behaviour must still equal Teams. |
+| Data source | Microsoft Graph first, it is the official API and the path for a future registered client. Results and behavior must still equal Teams. |
 | Graph gaps | Where Graph loses data Teams has (e.g. reaction skin tone), take only the missing part from the Teams service (chatsvc etc.). |
 | Requests | Extra or different requests (prefetch, caching, polling) when the result in the account is the same. |
 | Telemetry | Leave out Teams telemetry and analytics calls. |
 | Local bugs | Fix Teams bugs that are purely local (rendering, scroll, focus). Anything touching server data or other people stays as Teams does it. |
 | Performance | Faster, less memory, offline reading from the cache. |
 | Platform | OS-native toasts, tray, title bar and sounds. |
-| Call windows | A call or meeting opens in its own window like Teams, the main window stays free for chats; a window share minimizes the call window. Layout and gallery behaviour match Teams. Only the share bar and the share border stay out of captures; call, mini and gallery windows show up in screenshots like in Teams. |
+| Call windows | A call or meeting opens in its own window like Teams, the main window stays free for chats; a window share minimizes the call window. Layout and gallery behavior match Teams. Only the share bar and the share border stay out of captures; call, mini and gallery windows show up in screenshots like in Teams. |
 | Own features | MCP, agents, the `teams` command, session inbox: allowed when nobody else can tell. Nothing sent automatically unless the user turned review off (Settings > MCP and CLI) or granted a time window; no own message formats. |
 | Own settings | Settings Teams does not know stay on the device, in the local DB or `settings.toml`, never in Teams account properties. |
 

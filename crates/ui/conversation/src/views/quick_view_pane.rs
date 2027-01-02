@@ -62,7 +62,7 @@ pub struct QuickRow {
     pub saved: Option<SavedMessage>,
     /// A reminder row: its button completes the reminder, as Teams' hover action does.
     pub reminder: bool,
-    /// The time shows as due, in Teams' alert colour.
+    /// The time shows as due, in Teams' alert color.
     pub due: bool,
 }
 

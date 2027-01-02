@@ -92,7 +92,7 @@ impl Drop for ComApartment {
     }
 }
 
-/// An initialised capture stream that never starts. Fields drop in order: stream, then COM.
+/// An initialized capture stream that never starts. Fields drop in order: stream, then COM.
 #[cfg_attr(test, allow(dead_code))]
 pub struct HeldEndpoint {
     _client: IAudioClient,

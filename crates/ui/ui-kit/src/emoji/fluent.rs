@@ -1,5 +1,5 @@
 //! Fluent Emoji 3D pictures for the emoji Teams has no picture of its own for, from
-//! `microsoft/fluentui-emoji` (MIT; source and licence in `crates/app/assets/fluent-emoji`).
+//! `microsoft/fluentui-emoji` (MIT; source and license in `crates/app/assets/fluent-emoji`).
 //! Message text draws them where it would otherwise fall back to the color emoji font.
 
 /// Asset path prefix the app's asset source serves these pictures under.

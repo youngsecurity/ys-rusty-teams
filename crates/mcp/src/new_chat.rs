@@ -28,7 +28,7 @@ pub struct CheckedDraft {
     pub text: String,
 }
 
-/// Validates and normalises the request before any lookup: trimmed, lowercased, de-duplicated
+/// Validates and normalizes the request before any lookup: trimmed, lowercased, de-duplicated
 /// addresses, a group name only for groups.
 pub fn check_draft(params: &DraftNewChatParams) -> Result<CheckedDraft, String> {
     let mut emails: Vec<String> = Vec::new();

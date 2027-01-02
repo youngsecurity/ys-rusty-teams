@@ -231,7 +231,7 @@ fn validate_headers(headers: &HeaderMap, expected: u64) -> Result<(), GraphConte
 
 /// Opaque response stream. Dropping it stops observation, not an operation on
 /// the server. No Debug/serialization, no Location or response body retained
-/// beyond the unread stream. A failed, stale or cancelled read poisons it.
+/// beyond the unread stream. A failed, stale or canceled read poisons it.
 pub struct GraphContentRead {
     response: Option<reqwest::Response>,
     session_key: (u64, u64),

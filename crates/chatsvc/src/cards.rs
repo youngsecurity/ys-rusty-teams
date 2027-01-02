@@ -115,7 +115,7 @@ pub struct ChatApp {
     pub name: String,
     pub short_description: Option<String>,
     pub bot_ids: Vec<String>,
-    /// The coloured icon, as Teams shows it for a bot. The small one is only an outline.
+    /// The colored icon, as Teams shows it for a bot. The small one is only an outline.
     pub icon_url: Option<String>,
     pub accent_color: Option<String>,
     pub web_application_resource: Option<String>,

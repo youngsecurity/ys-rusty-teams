@@ -279,7 +279,7 @@ settings:
     google_label: Google
     not_in_build: Google Calendar is not included in this build.
     sign_in_start_failed: Could not start Google sign-in.
-    sign_in_cancelled: Google sign-in was cancelled.
+    sign_in_cancelled: Google sign-in was canceled.
     connected: "Google Calendar connected (%{email})."
     picker_connect_hint: Connect Google in Settings › Calendar
     ics_name_placeholder: "Holidays"
@@ -331,7 +331,7 @@ settings:
     external_browser: Open links and Google sign-in with
     external_browser_detail: Does not change the Teams session browser.
     external_browser_system: System default
-    up_arrow: Up arrow key behaviour in compose box
+    up_arrow: Up arrow key behavior in compose box
     up_arrow_detail: Choose what happens when you press Up arrow at the beginning of the compose box.
     translation_not_loaded: Translation settings not loaded yet
     translation_title: Translation
@@ -450,7 +450,7 @@ settings:
     status_icons: "Message status icons"
     status_icons_detail: "How your own messages show that they were sent and seen"
     status_icons_teams: "Teams (check circle and eye)"
-    status_icons_ticks: "Ticks"
+    status_icons_ticks: "Check marks"
     message_actions: Show message actions on right click
     meeting_section: "Show meeting chats in their own section"
     muted_section: Show muted items in their own section
@@ -490,8 +490,8 @@ settings:
     meeting_until_join_detail: "Only send notifications if I've joined a meeting or sent a message."
     preset_all: "All activity"
     preset_all_detail: "New messages, reactions, and all mentions"
-    preset_custom: "Customised"
-    preset_custom_detail: "Your customised settings are active."
+    preset_custom: "Customized"
+    preset_custom_detail: "Your customized settings are active."
     preset_mentions: "Mentions & replies"
     preset_mentions_detail: "Personal mentions and replies to your messages"
     up_edit: "Edit last message"
@@ -1043,7 +1043,7 @@ calls:
     err_ics_rsvp: "Read-only ICS subscriptions cannot RSVP"
     err_other_outlook_delete: "Read-only Outlook calendars cannot delete events"
     err_other_outlook_rsvp: "Read-only Outlook calendars cannot RSVP"
-    err_cancelled: "The request was cancelled."
+    err_cancelled: "The request was canceled."
     partial_create: "Meeting link ready, but calendar write failed for %{calendars}: %{url}"
     caldav_save_only: "Meeting saved, but this CalDAV calendar cannot send invitations: %{url}"
     invites_unsent: "Meeting saved, but invitations were not sent: %{url}"
@@ -1140,14 +1140,14 @@ calls:
     ring_video: "Incoming video call"
     ring_group_audio: "Incoming group audio call"
     ring_audio: "Incoming audio call"
-    rr_role_recording: "Only meeting organisers and presenters can control recording"
-    rr_role_transcription: "Only meeting organisers and presenters can control transcription"
-    rr_organizer_off: "Unavailable because the meeting organiser has disabled recording for this meeting"
-    rr_organizer_only: "Only meeting organiser and co-organiser can control recording for this meeting"
+    rr_role_recording: "Only meeting organizers and presenters can control recording"
+    rr_role_transcription: "Only meeting organizers and presenters can control transcription"
+    rr_organizer_off: "Unavailable because the meeting organizer has disabled recording for this meeting"
+    rr_organizer_only: "Only meeting organizer and co-organizer can control recording for this meeting"
     rr_starting: "Starting..."
-    rr_external: "Unavailable to people in a different org from the organiser"
-    rr_call_policy: "Unavailable for this call due to organisation policy. Reach out to your IT admin to get access."
-    rr_meeting_policy: "Unavailable for this meeting due to organisation policy. Reach out to your IT admin to get access."
+    rr_external: "Unavailable to people in a different org from the organizer"
+    rr_call_policy: "Unavailable for this call due to organization policy. Reach out to your IT admin to get access."
+    rr_meeting_policy: "Unavailable for this meeting due to organization policy. Reach out to your IT admin to get access."
     rr_org_policy: "Unavailable due to org policy. Reach out to your IT admin to get access."
     rr_capability: "Unavailable in this meeting"
     rec_start: "Start recording"
@@ -1186,7 +1186,7 @@ calls:
     connecting: "Connecting..."
     call_ended_after: "Call ended %{elapsed}"
     call_ended: "Call ended"
-    call_cancelled: "Call cancelled"
+    call_cancelled: "Call canceled"
     call_failed: "Call failed: %{message}"
     unexpected_stop: "The call stopped unexpectedly"
     peer_declined: "%{name} declined"
@@ -1526,7 +1526,7 @@ calendar:
     m11: November
     m12: December
   dialog:
-    request_cancelled: "The request was cancelled."
+    request_cancelled: "The request was canceled."
   actions:
     save_file: "Save as .ics"
     reminder: "Reminder"
@@ -1589,7 +1589,7 @@ agents:
     session_folder: "Session folder"
     session_folder_hint: "The agent's config folder, such as ~/.claude-work for a Claude profile started with CLAUDE_CONFIG_DIR. ~ and relative paths start from the agent's home folder."
     write_with: Write with
-    rewrite_hint: Rewrite in the composer and the chat assistant island. Microsoft Copilot needs the licence.
+    rewrite_hint: Rewrite in the composer and the chat assistant island. Microsoft Copilot needs the license.
     answer_with: "Answer with %{name}"
     new_action: New action
     custom_agent: Custom agent
@@ -2276,7 +2276,7 @@ composer:
     color_mantis: "Mantis"
     color_pale_rose: "Pale rose"
     color_pear: "Pear"
-    color_periwinkle_grey: "Periwinkle grey"
+    color_periwinkle_grey: "Periwinkle gray"
     color_primrose: "Primrose"
     color_red: "Red"
     color_regent_blue: "Regent St. blue"
@@ -2305,8 +2305,8 @@ composer:
     table: "Insert table"
     table_insert: "Insert column or row (Ctrl+Alt+=)"
     table_remove: "Delete column, row, or table (Ctrl+Alt+-)"
-    highlight: "Text highlight colour"
-    font_color: "Font colour"
+    highlight: "Text highlight color"
+    font_color: "Font color"
     paragraph_style: "Rich style"
     clear: "Clear all formatting"
     outdent: "Decrease indent"
@@ -2358,7 +2358,7 @@ composer:
     adjust_longer: "Longer"
     adjust_professional: "Professional"
     button: "Write with Copilot"
-    custom: "Customised"
+    custom: "Customized"
     custom_placeholder: "Describe how to adjust it, e.g. make it sound friendlier"
     disclaimer: "AI-generated content may be incorrect"
     empty: "Type a message first, then let %{name} rewrite it."
@@ -2540,7 +2540,7 @@ state:
   absence:
     out_of_office: "%{name} is out of office and may not respond"
   action_failed: "%{label} failed: %{reason}"
-  cancelled: "cancelled"
+  cancelled: "canceled"
   read_only:
     chat: "Read-only mode: chat not changed"
     forward: "Read-only mode: message not forwarded"
@@ -2574,7 +2574,7 @@ state:
     move_section: "Move section"
     translation_language: "Translation language"
     translation_setting: "Translation setting"
-    default_reactions: "Customising default reactions"
+    default_reactions: "Customizing default reactions"
   chat:
     hidden: "\"%{title}\" hidden"
     only_you: "(only you)"
@@ -2793,7 +2793,7 @@ state:
   card:
     not_connected: "Not connected"
     read_only: "Read-only mode"
-    cancelled: "Cancelled"
+    cancelled: "Canceled"
     search_failed: "Search failed"
     unreadable: "Unreadable card"
     invalid_value: "Invalid value"
@@ -3092,8 +3092,8 @@ quick_view:
 reactions:
   choose_emoji: "Choose an emoji"
   customize_description: "Click on a reaction below, then choose an emoji to replace it with."
-  customize_title: "Customise your reactions and appearance in Teams"
-  customize_tooltip: "Customise default reactions"
+  customize_title: "Customize your reactions and appearance in Teams"
+  customize_tooltip: "Customize default reactions"
   no_emoji_found: "No emoji found"
   remove: "Remove reaction"
   results: "Results"
@@ -3172,7 +3172,7 @@ shared_tab:
   folder_archive_busy: "Another folder is being downloaded."
   folder_archive_unsupported: "This folder cannot be downloaded here. Open it in SharePoint to download it."
   folder_archive_limit: "This folder is too large for a ZIP file (at most 500 items and 3 GB) or has names that are not supported."
-  folder_archive_cancelled: "The folder download was cancelled."
+  folder_archive_cancelled: "The folder download was canceled."
   folder_archive_failed: "The folder could not be downloaded. No ZIP file was saved."
   folder_archive_timeout: "The folder download took too long. No ZIP file was saved."
   bulk_delete_body: "The selected files will be moved to the recycle bin. The batch stops at the first error."
@@ -3324,11 +3324,11 @@ agent_run:
   done: "Done"
   done_line: "Done - %{line}"
   interrupted: "Interrupted - the app was closed during the run"
-  cancelled: "The run was cancelled"
+  cancelled: "The run was canceled"
   could_not_resume: "Could not resume - %{reason}"
   delivered_to: "Delivered to %{name}"
   delivered_text: "The reply arrives as a Teams draft."
-  opened_in_terminal: "Session opened in a terminal - send cancelled"
+  opened_in_terminal: "Session opened in a terminal - send canceled"
   resuming: "Session ended - resuming it"
   resumed: "Resumed after restart"
   action_gone: "This action no longer exists"

@@ -603,7 +603,7 @@ impl AppState {
             return None;
         }
         if self.mode.demo {
-            // Let GPUI tests drive Hold acknowledgements on the test thread.
+            // Let GPUI tests drive Hold acknowledgments on the test thread.
             #[cfg(test)]
             if let Some(handle) = self.next_demo_call.take() {
                 return Some(handle);
@@ -1441,7 +1441,7 @@ impl AppState {
     }
 
     /// Shares with a sound choice that ends with the share and is not saved. The app shows it
-    /// once the share runs: the system's dialog can still be cancelled.
+    /// once the share runs: the system's dialog can still be canceled.
     pub fn start_share_once(&mut self, target: ShareTarget, sound: bool, cx: &mut Context<Self>) {
         self.call_share_sound_once = None;
         self.send_call_command(CallCommand::SetShareSound(sound));

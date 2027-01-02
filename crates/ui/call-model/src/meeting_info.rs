@@ -219,7 +219,7 @@ impl MeetingInfo {
 ///
 /// Channel meetings share a single `@thread.tacv2` channel thread ID across unrelated meetings, so
 /// channel threads are matched only by their join URL. For recurring series (multiple occurrences
-/// sharing the same thread or link), non-cancelled occurrences overlapping or closest to `now` are
+/// sharing the same thread or link), non-canceled occurrences overlapping or closest to `now` are
 /// preferred.
 pub fn find_matching_event<'a>(
     events: impl IntoIterator<Item = &'a CalendarEvent>,
@@ -490,7 +490,7 @@ mod tests {
             .is_none()
         );
 
-        // Recurring occurrences: skip past & cancelled occurrences and pick the active one.
+        // Recurring occurrences: skip past & canceled occurrences and pick the active one.
         let past = CalendarEvent {
             object_id: "occ-past".into(),
             thread_id: Some("19:meeting_series@thread.v2".into()),

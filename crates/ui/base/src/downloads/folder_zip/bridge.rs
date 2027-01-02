@@ -1,6 +1,6 @@
 //! Bounded async-source to blocking ZIP writer handshake. The source must
 //! provide verified per-file EOF and a positive final verification. Neither
-//! closing a channel nor cancelling a task can manufacture either marker.
+//! closing a channel nor canceling a task can manufacture either marker.
 
 use std::future::Future;
 use std::io::{self, Read};

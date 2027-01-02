@@ -11,7 +11,7 @@ struct AxisPoint {
     weight: f32,
 }
 
-// Same sample positions as `mask::axis`: pixel centres of `output` mapped onto `input` cells.
+// Same sample positions as `mask::axis`: pixel centers of `output` mapped onto `input` cells.
 fn axis(index: u32, output: u32, input: u32) -> AxisPoint {
     let position = clamp(
         (f32(index) + 0.5) * f32(input) / f32(output) - 0.5,

@@ -363,7 +363,7 @@ pub async fn resolve(session: &Session) -> ServiceEndpoints {
     endpoints
 }
 
-/// Whether the user's licence in this session's tenant includes Copilot, from the answer that
+/// Whether the user's license in this session's tenant includes Copilot, from the answer that
 /// also names the endpoints. `None` when Teams did not say.
 pub async fn copilot_licence(session: &Session) -> Option<bool> {
     resolve(session).await;

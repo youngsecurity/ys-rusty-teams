@@ -458,7 +458,7 @@ fn draw_picture(shown: &Picture, available: f32, id: String) -> AnyElement {
         .into_any_element()
 }
 
-/// A grey box in place of a row that cannot be shown, with an optional second line.
+/// A gray box in place of a row that cannot be shown, with an optional second line.
 fn notice(text: String, detail: Option<&String>) -> AnyElement {
     v_flex()
         .w_full()

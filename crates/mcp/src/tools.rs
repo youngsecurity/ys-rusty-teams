@@ -1378,10 +1378,10 @@ impl TeamsTools {
         if !current.transcripts {
             return Ok(render(json!({ "meetings": meetings })));
         }
-        // Neighbouring occurrences of the same chat compete for a recording: an earlier one can
+        // Neighboring occurrences of the same chat compete for a recording: an earlier one can
         // own a recording that began before a returned meeting, a later one a recording that
         // began up to the grace period after it ends. The calendar is read that far each way.
-        // One second more: a neighbour at exactly the reach still competes (the matcher's bounds
+        // One second more: a neighbor at exactly the reach still competes (the matcher's bounds
         // are inclusive), but the calendar only returns meetings that overlap the read, so one
         // starting right at its end would be missed and its recording given to this meeting.
         let reach = chrono::Duration::hours(RECORDING_GRACE_HOURS)
@@ -1399,7 +1399,7 @@ impl TeamsTools {
         };
         let mut read_from = start - reach;
         let mut read_until = end + reach;
-        // A listed meeting can start before the window or end after it: its own neighbours
+        // A listed meeting can start before the window or end after it: its own neighbors
         // are read from its start and until its end, each extended by the reach.
         let needed_from = around
             .iter()
@@ -1423,7 +1423,7 @@ impl TeamsTools {
         }
         let store = self.store()?;
         for meeting in &mut meetings {
-            // The wider read leaves cancelled meetings out, so their recordings have no owner.
+            // The wider read leaves canceled meetings out, so their recordings have no owner.
             if meeting.cancelled == Some(true) {
                 continue;
             }
@@ -2273,7 +2273,7 @@ pub(crate) fn meeting_chat_readable(
 /// A recording belongs to the occurrence of the same chat that was running when the recording
 /// began; else to the one about to start (a little early start); else to the one that ended
 /// last, no more than a few hours before.
-/// `around` holds the neighbouring occurrences, also outside the requested window.
+/// `around` holds the neighboring occurrences, also outside the requested window.
 fn owned_recordings(
     store: &Store,
     meeting: &Meeting,
@@ -2976,7 +2976,7 @@ pub fn without_hidden_characters(text: &str) -> String {
         .collect()
 }
 
-/// A selector that draws the emoji before it in colour or as text, the U+FE0F of a keycap such
+/// A selector that draws the emoji before it in color or as text, the U+FE0F of a keycap such
 /// as 1️⃣, and the tags of a region's flag such as Scotland's.
 fn in_emoji(chars: &[char], index: usize) -> bool {
     let previous = index.checked_sub(1).map(|index| chars[index]);
@@ -3005,7 +3005,7 @@ fn in_emoji(chars: &[char], index: usize) -> bool {
     }
 }
 
-/// The symbols and emoji that a variation selector can draw in colour or as text.
+/// The symbols and emoji that a variation selector can draw in color or as text.
 fn is_emoji(ch: char) -> bool {
     matches!(
         ch,
@@ -3697,7 +3697,7 @@ mod tests {
         assert!(super::is_file_name("informe de añadidos.md"));
     }
 
-    /// U+FE0F after an emoji draws it in colour. After a letter it draws nothing.
+    /// U+FE0F after an emoji draws it in color. After a letter it draws nothing.
     #[test]
     fn an_emoji_may_ask_for_its_colour_form() {
         assert!(super::is_file_name("\u{2764}\u{fe0f} notes.md"));

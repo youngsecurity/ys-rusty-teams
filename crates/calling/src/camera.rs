@@ -109,11 +109,11 @@ struct FrameTimes {
     fit: Duration,
 }
 
-/// Luma range up to which a sampled picture counts as one flat colour.
+/// Luma range up to which a sampled picture counts as one flat color.
 const FLAT_LUMA_RANGE: u8 = 6;
 const FLAT_SAMPLE_STEP: usize = 16;
 
-/// The luma of a picture that is one flat colour, as a camera behind a closed privacy shutter
+/// The luma of a picture that is one flat color, as a camera behind a closed privacy shutter
 /// can send; `None` for any other picture.
 fn flat_luma(buffer: &I420Buffer) -> Option<u8> {
     let (width, stride) = (buffer.width() as usize, buffer.strides().0 as usize);
@@ -807,7 +807,7 @@ struct NodeProfile {
 }
 
 /// Keep a node unless we know it gives no picture the capture can open: a metadata node, a
-/// media-controller-centric raw ISP node, or a face sign-in IR sensor that only offers greyscale.
+/// media-controller-centric raw ISP node, or a face sign-in IR sensor that only offers grayscale.
 /// Unknown stays listed.
 #[cfg(any(target_os = "linux", test))]
 fn keeps_node(profile: Option<&NodeProfile>) -> bool {
@@ -2736,11 +2736,11 @@ mod tests {
 
     #[test]
     fn a_face_sign_in_sensor_is_not_a_call_camera() {
-        // An integrated webcam's IR twin offers greyscale only, which the capture cannot open.
+        // An integrated webcam's IR twin offers grayscale only, which the capture cannot open.
         assert!(!keeps_node(node(true, &[b"GREY"]).as_ref()));
         assert!(!keeps_node(node(true, &[b"Y8I ", b"Z16 "]).as_ref()));
         assert!(keeps_node(node(true, &[b"MJPG", b"YUYV"]).as_ref()));
-        // A camera that also offers greyscale stays.
+        // A camera that also offers grayscale stays.
         assert!(keeps_node(node(true, &[b"GREY", b"YUYV"]).as_ref()));
         // A metadata node, whatever it lists.
         assert!(!keeps_node(node(false, &[]).as_ref()));

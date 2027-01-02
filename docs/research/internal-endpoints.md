@@ -40,7 +40,7 @@ Token audiences (not requests): `crates/session/src/scope.rs` - `ic3.teams.offic
 | `/users/ME/conversations/{thread}/messages?view&pageSize=200` | GET | `crates/chatsvc/src/recap.rs` | audio-only recording detection (videoContent) | R | no |
 | `/users/ME/conversations/{id}/messages/epochTimeStamp/{anchor}?direction&...` | GET | `crates/chatsvc/src/window.rs` | message window around an anchor (jump, paging) | R | partly - `/chats/{id}/messages` paging; no anchor or bidirectional window |
 | `/users/ME/conversations/{id}/messages?view=msnp24Equivalent&pageSize=200` | GET | `crates/chatsvc/src/thread_activity.rs` | meeting chat system events (`ThreadActivity/MemberJoined`, `ThreadActivity/TopicUpdate`) | R | no - Graph `/chats/{id}/messages` leaves them out for meeting chats |
-| `wss://augloop.office.com/` (AugLoop session: init, seed doc, activate `TeamsCopilotComposeRewriteStreamingAnnotation`, token provision, `TeamsCopilotComposeRewriteSignal`) | WebSocket | `crates/chatsvc/src/compose_copilot.rs`, `crates/session/assets/fetch.js` | composer "Write with Copilot": Rewrite, Proofread (`PROOFREAD_SCENARIO`), Adjust (tone/length), Customised (`customPrompt`) | R | no - Graph has no compose rewrite |
+| `wss://augloop.office.com/` (AugLoop session: init, seed doc, activate `TeamsCopilotComposeRewriteStreamingAnnotation`, token provision, `TeamsCopilotComposeRewriteSignal`) | WebSocket | `crates/chatsvc/src/compose_copilot.rs`, `crates/session/assets/fetch.js` | composer "Write with Copilot": Rewrite, Proofread (`PROOFREAD_SCENARIO`), Adjust (tone/length), Customized (`customPrompt`) | R | no - Graph has no compose rewrite |
 | `/users/ME/conversations/{id}/messages` (Control/Typing) | POST | `crates/chatsvc/src/messages.rs` | typing indicator | W | no |
 | `/users/ME/conversations/{id}/messages/{messageId}` | PUT | `crates/chatsvc/src/messages.rs` | edit own message, preserving reply blockquotes and `properties.qtdMsgs` | W | partial - PATCH `/chats/{id}/messages/{id}` uses `messageReference` instead of the Teams quote (edittime not mapped) |
 | `/users/ME/conversations/{id}/messages/{messageId}?behavior=softDelete` | DELETE | `crates/chatsvc/src/messages.rs` | delete own message | W | yes - `softDelete` action |
@@ -168,12 +168,12 @@ The action is in the query, the JSON payload URL-encoded in the header `x-owa-ur
 
 | Path | Method | Module | Used for | R/W | Graph? |
 |---|---|---|---|---|---|
-| `?action=GetCalendarFoldersV2&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | People's calendars, own groups and people in "Other calendars": names, addresses, colours, order | R | no - `/me/calendarGroups` lists the groups without their people |
-| `?action=GetUserConfiguration&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | which calendars are ticked (`OWA.ViewStateConfiguration`, `SelectedCalendarsDesktop`) | R | no |
-| `?action=UpdateUserConfiguration&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | tick or untick; replaces the whole list | W | no |
+| `?action=GetCalendarFoldersV2&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | People's calendars, own groups and people in "Other calendars": names, addresses, colors, order | R | no - `/me/calendarGroups` lists the groups without their people |
+| `?action=GetUserConfiguration&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | which calendars are checked (`OWA.ViewStateConfiguration`, `SelectedCalendarsDesktop`) | R | no |
+| `?action=UpdateUserConfiguration&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | check or uncheck; replaces the whole list | W | no |
 | `?action=CreateCalendar&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | Add from directory (`newCalendarName`, `parentGroupGuid`, `emailAddress`) | W | no |
 | `?action=DeleteCalendar&app=Calendar` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | take a person off the list (only ids inside People's calendars) | W | no |
-| `?action=SetCalendarHexColor&app=Calendar`, `SetCalendarColor` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | a person's colour; `SetCalendarColor` with `-1` is "Automatic" | W | no |
+| `?action=SetCalendarHexColor&app=Calendar`, `SetCalendarColor` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | a person's color; `SetCalendarColor` with `-1` is "Automatic" | W | no |
 | `?action=CreateCalendarGroup&app=Calendar`, `RenameCalendarGroup`, `DeleteCalendarGroup` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | the user's own calendar groups; only an empty one is deleted | W | yes - `/me/calendarGroups`, but it lists the people's entries as missing, so an empty group cannot be told apart |
 | `/api/v2.0/me/calendars/{id}/reorder`, `/api/v2.0/me/calendarGroups/{id}/reorder` | POST | `crates/chatsvc/src/outlook_people_calendars.rs` | Move up, Move down, Arrange by name (`PreviousDisplayOrder`, `NextDisplayOrder`) and Move to (`CalendarGroupId`); header `Prefer: exchange.behavior="ReorderCalendars"`; host `outlook.office.com` | W | no |
 
@@ -247,7 +247,7 @@ Roadmap mentions Teams «push event 128» for meeting start reminders. No host/p
 
 ## Personal Teams Free
 
-Sanitised capture of `https://teams.live.com/v2/` (2026-11-30). Query strings, account ids, thread ids, tokens and response bodies are not stored. Feature [#169](https://github.com/danieldaeschle/rusty-teams/issues/169) and ADR 0031. The work path still refuses this account until live personal start is wired (`AADSTS9002332` → `UnsupportedAccount`). Page-fetch only; `NativeHttp` stays work-only.
+Sanitized capture of `https://teams.live.com/v2/` (2026-11-30). Query strings, account ids, thread ids, tokens and response bodies are not stored. Feature [#169](https://github.com/danieldaeschle/rusty-teams/issues/169) and ADR 0031. The work path still refuses this account until live personal start is wired (`AADSTS9002332` → `UnsupportedAccount`). Page-fetch only; `NativeHttp` stays work-only.
 
 | Host + path | Method | Module | Used for | R/W | Graph? |
 |---|---|---|---|---|---|

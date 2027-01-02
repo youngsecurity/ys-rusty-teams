@@ -9,7 +9,7 @@ date: 2026-12-09
 
 On Windows, WebView2 can sign in with the OS primary account (OS single sign-on). When Windows itself is signed in with a personal Microsoft account and the device is not joined to a tenant, the work window silently signs into that account. IC3 then refuses the consumer token (`AADSTS9002332`, do not use the /consumers endpoint), the app classifies `UnsupportedAccount` and used to adopt the personal context and relaunch into the personal path. The user never got the chance to sign in with a work account (#350).
 
-Options were: turn OS single sign-on off for everyone, pass the typed email as `login_hint` and hope the page honours it, or retry once without OS single sign-on after a refusal and show the account picker.
+Options were: turn OS single sign-on off for everyone, pass the typed email as `login_hint` and hope the page honors it, or retry once without OS single sign-on after a refusal and show the account picker.
 
 ## Decision
 
@@ -20,7 +20,7 @@ Options were: turn OS single sign-on off for everyone, pass the typed email as `
 - Since 2026-12-23 a personal start with a typed email (ADR 0031) has OS single sign-on off: the email can be another one than the Windows account.
 - Reaching `Online` in the work window clears the marker. Sign out removes it with the rest of the account. "Switch account" keeps it and has the work profile dropped once more: the marker is only there when no work sign-in went through.
 - One relaunch per process: the sync and realtime loops can both refuse before the process quits.
-- Linux and macOS keep their behaviour: the browser sign-in already follows the account, so the marker is only read on Windows.
+- Linux and macOS keep their behavior: the browser sign-in already follows the account, so the marker is only read on Windows.
 
 ## Consequences
 

@@ -401,7 +401,7 @@ fn chrome_major(platform: Platform, executable: &Path) -> u32 {
 
 pub struct SystemLauncher {
     config: Config,
-    /// The browser this launcher started last on the debugging pipe. It is signalled as the app's
+    /// The browser this launcher started last on the debugging pipe. It is signaled as the app's
     /// own child, never by a PID looked up on the host, and its own reaper thread waits for it,
     /// so its PID cannot be reused while it is held. Inside a Flatpak the child is
     /// `flatpak-spawn`, which passes SIGTERM on and, started with `--watch-bus`, takes the host
@@ -476,7 +476,7 @@ impl PipeChild {
     }
 }
 
-/// Waits for `child` until it exits, so it leaves no zombie, polling so the signalling side can
+/// Waits for `child` until it exits, so it leaves no zombie, polling so the signaling side can
 /// always take the lock.
 fn reap_when_exited(child: Arc<PipeChild>) {
     while child.alive() {

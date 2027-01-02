@@ -313,7 +313,7 @@ impl MicStart {
 pub(super) fn note_input_switch(s: &mut DriveState, started: bool) {
     use libwebrtc::peer_connection_factory::native::PeerConnectionFactoryExt;
     if !started {
-        // Initialised but not started would look like recording later.
+        // Initialized but not started would look like recording later.
         s.factory.stop_recording();
         s.factory.set_adm_recording_enabled(false);
     }

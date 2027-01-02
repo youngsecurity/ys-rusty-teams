@@ -440,7 +440,7 @@ fn more_overlay(
                 .xsmall()
                 .size(px(MORE_SIZE))
                 .rounded_full()
-                // Theme colours: a dark chip looked out of place on light-mode tiles.
+                // Theme colors: a dark chip looked out of place on light-mode tiles.
                 .toast_surface()
                 .text_color(theme::text())
                 .tooltip(tr("calls.organizer.more"))

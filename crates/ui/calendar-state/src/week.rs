@@ -1556,7 +1556,7 @@ mod tests {
             subjects: vec!["Review".into()],
             after_request: 0,
         };
-        // The cache may miss the new event: its lone neighbour is no match yet.
+        // The cache may miss the new event: its lone neighbor is no match yet.
         assert_eq!(target.find(std::slice::from_ref(&other), |_| false), None);
         // The server's week is complete: the one event starting then is it.
         assert_eq!(

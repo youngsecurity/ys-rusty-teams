@@ -225,7 +225,7 @@ pub fn split_lines<T: Clone>(
         .collect()
 }
 
-/// Decodes and colours the downloaded file.
+/// Decodes and colors the downloaded file.
 fn build(bytes: Vec<u8>, language: &str) -> Phase {
     let Some(text) = String::from_utf8(bytes)
         .ok()
@@ -577,7 +577,7 @@ impl TextViewer {
         self.phase = phase;
     }
 
-    /// A centred notice; with `buttons`, buttons that open the file's URL in the browser or download it.
+    /// A centered notice; with `buttons`, buttons that open the file's URL in the browser or download it.
     fn notice(&self, text: String, buttons: bool) -> AnyElement {
         let (download, url) = (self.download.clone(), self.open_url.clone());
         v_flex()

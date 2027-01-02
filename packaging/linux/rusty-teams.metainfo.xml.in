@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AppStream metadata (software centres). Template: package.sh substitutes @VERSION@ and
+<!-- AppStream metadata (software centers). Template: package.sh substitutes @VERSION@ and
      @DATE@ from Cargo.toml and the build date. -->
 <component type="desktop-application">
   <id>io.github.danieldaeschle.RustyTeams</id>

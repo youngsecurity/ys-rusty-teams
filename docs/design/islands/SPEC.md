@@ -1,8 +1,8 @@
 # Islands UI specification
 
-Source of truth for the app chrome and look. Feature work describes what appears on a surface; this file owns shell layout, allowed surfaces, spacing, radii, type, and colour roles.
+Source of truth for the app chrome and look. Feature work describes what appears on a surface; this file owns shell layout, allowed surfaces, spacing, radii, type, and color roles.
 
-Referenced from `GUARDRAILS.md` (Look may differ from Teams; content and behaviour must match Teams).
+Referenced from `GUARDRAILS.md` (Look may differ from Teams; content and behavior must match Teams).
 
 Code anchors:
 
@@ -33,7 +33,7 @@ Modals and peeks render above the shell (settings, shortcuts, forward, status, a
 
 Call window (`crates/ui/call/src/views/call_view.rs`, `render_call_view`), inside the window's `ISLAND_GAP` inset:
 
-1. Toolbar island across the whole call: title, timer and status left, controls centred, Leave right. Selector `shell/islands/main/call-header`.
+1. Toolbar island across the whole call: title, timer and status left, controls centered, Leave right. Selector `shell/islands/main/call-header`.
 2. Below it, `ISLAND_GAP` apart, one row: the stage island (banners at its top, then the stage) and the side panel islands (chat, transcript, people) to its right. The panels take at most 80 % of the row and never change the toolbar. In full screen the islands lose their radius and the toolbar hides with the other chrome.
 
 Do not invent a second primary island beside the main slot, or a new chrome band outside title bar / banner / island row, without updating this file in the same change.
@@ -72,7 +72,7 @@ Canonical values live in `crates/ui/ui-kit/src/layout.rs` and theme apply. Do no
 
 Gaps between islands use `ISLAND_GAP` only. New screens reuse these constants; they do not invent parallel numbers.
 
-## Colour
+## Color
 
 Use palette roles from `Palette` in `crates/ui/ui-kit/src/theme/schemes.rs`, exposed as `theme::…` helpers or GPUI theme tokens after `theme::apply`. Views must not hard-code raw hex for product chrome.
 
@@ -91,7 +91,7 @@ Core roles (non-exhaustive; prefer an existing role over inventing a hex):
 | `accent`, `accent_text`, `accent_soft`, `accent_strong`, `on_accent` | Primary actions and links |
 | `bubble_own` / `bubble_other` | Message bubbles |
 | `green`, `red`, `amber`, … | Status semantics already defined on the palette |
-| `accent`, then `avatar_palette` | Calendar colours: Outlook takes `accent`, every further calendar in the calendar list the next palette colour (`theme::calendar_color`) |
+| `accent`, then `avatar_palette` | Calendar colors: Outlook takes `accent`, every further calendar in the calendar list the next palette color (`theme::calendar_color`) |
 
 Shades: Dark (default), Light, High contrast. Schemes: Rusty Teams and Teams (`SCHEMES` in `schemes.rs`). Changing a hex belongs in the palette / scheme tables, not in a view.
 
@@ -99,11 +99,11 @@ Shades: Dark (default), Light, High contrast. Schemes: Rusty Teams and Teams (`S
 
 | Owned by | Examples |
 |----------|----------|
-| This file | Island shell, gaps, radii, type, colour roles, which surface to use |
+| This file | Island shell, gaps, radii, type, color roles, which surface to use |
 | `GUARDRAILS.md` | Element order, icons, Teams strings, click paths, account writes |
-| Feature changes / ADRs | Observable behaviour of a feature on those surfaces |
+| Feature changes / ADRs | Observable behavior of a feature on those surfaces |
 
-Feature work describes content and behaviour. It does not introduce new colours, gaps, or radii. Look changes update this file (and the shared constants) first.
+Feature work describes content and behavior. It does not introduce new colors, gaps, or radii. Look changes update this file (and the shared constants) first.
 
 ## Known radius drift
 

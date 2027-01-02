@@ -7,7 +7,7 @@ use crate::{CODE_HEADER_MARK, CodeLanguage, code_language};
 
 const MAX_SCAN_BYTES: usize = 4096;
 
-/// Recognises the programming or markup language of a code block from its text.
+/// Recognizes the programming or markup language of a code block from its text.
 /// Returns `None` when the text is too short or ambiguous to label with confidence.
 pub fn detect_code_language(raw: &str) -> Option<&'static CodeLanguage> {
     let code: Cow<'_, str> = if raw.contains(CODE_HEADER_MARK) {

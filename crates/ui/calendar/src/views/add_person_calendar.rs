@@ -1,4 +1,4 @@
-//! "Add from directory": search people of the organisation and put their calendars on the list.
+//! "Add from directory": search people of the organization and put their calendars on the list.
 
 use app_people::views::new_chat::NewChatDraft;
 use gpui_kit::component::button::{Button, ButtonVariants as _};

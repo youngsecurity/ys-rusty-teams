@@ -73,7 +73,7 @@ impl<P: Clone + PartialEq> NavHistory<P> {
     }
 
     /// What the window shows after a step, when part of the place could not come back (a thread
-    /// that is gone). A place that now equals its neighbour merges into it.
+    /// that is gone). A place that now equals its neighbor merges into it.
     pub fn settle(&mut self, place: P) {
         let Some(current) = self.entries.get_mut(self.cursor) else {
             return;

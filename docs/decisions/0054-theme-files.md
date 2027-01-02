@@ -13,7 +13,7 @@ Rusty Teams ships a fixed list of color schemes. People want their own colors (#
 ## Decision
 
 - A color scheme can come from a file in `~/.config/rusty-teams/themes/*.toml` (`RUSTY_TEAMS_THEMES_DIR` overrides the folder). Each file becomes one entry in Settings > Appearance > Color scheme, named after its `name` key or its file name.
-- The file is flat TOML, `key = "#rrggbb"` (`#rgb` also works; a mid grey background with no `mode` gets the shade that has more contrast with text). The keys are named after what Rusty Teams uses them for:
+- The file is flat TOML, `key = "#rrggbb"` (`#rgb` also works; a mid gray background with no `mode` gets the shade that has more contrast with text). The keys are named after what Rusty Teams uses them for:
 
 | Key | Required | Used for |
 |---|---|---|

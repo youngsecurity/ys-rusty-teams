@@ -552,7 +552,7 @@ impl SharePanel {
             .label(tr("calls.chrome.share"))
             .h(px(SECTION_HEIGHT))
             .min_w(px(140.))
-            // A custom button shows its colour faintly, unlike the one that starts the action.
+            // A custom button shows its color faintly, unlike the one that starts the action.
             .when(shown.picked.is_some(), |button| button.bg(theme::accent()))
             .disabled(shown.picked.is_none())
             .on_click(cx.listener(|panel, _, window, cx| panel.share(window, cx)));

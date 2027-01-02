@@ -18,7 +18,7 @@ pub enum CalendarVerb {
         #[command(flatten)]
         extents: Extents,
     },
-    /// Ticks a calendar in the app or unticks it. Only you see it.
+    /// Checks a calendar in the app or unchecks it. Only you see it.
     Set {
         /// Its `id` in `calendar list -o json`.
         calendar: String,
@@ -48,7 +48,7 @@ pub enum MeetingVerb {
         /// Its `id` in `meeting list -o json`.
         meeting: String,
     },
-    /// Removes a meeting from your calendar. One you organize is cancelled for everybody. You
+    /// Removes a meeting from your calendar. One you organize is canceled for everybody. You
     /// confirm it in the app.
     Delete {
         /// Its `id` in `meeting list -o json`, which needs the Calendar details setting.

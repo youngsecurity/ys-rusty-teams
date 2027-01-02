@@ -1,5 +1,5 @@
 //! Shortcuts with digits and punctuation use the Windows virtual key of a US keyboard: Ctrl+1 is
-//! the key labelled 1 also where that key types `+` (Czech) or `&` (French). GPUI names a pressed
+//! the key labeled 1 also where that key types `+` (Czech) or `&` (French). GPUI names a pressed
 //! key by the character the active layout gives it, so on Windows the bindings are translated
 //! through the layout's keyboard mapper, and translated again when the user switches layouts.
 //! Letters keep following their label.

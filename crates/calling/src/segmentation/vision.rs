@@ -590,7 +590,7 @@ mod tests {
         assert_eq!(policy.quality(), Some(Quality::Balanced));
     }
 
-    /// Another colour in every quarter, as R,G,B.
+    /// Another color in every quarter, as R,G,B.
     fn colour_at(x: u32, y: u32, (width, height): (u32, u32)) -> [u8; 3] {
         match (x < width / 2, y < height / 2) {
             (true, true) => [200, 40, 90],
@@ -624,7 +624,7 @@ mod tests {
                 let (pixels, padding) = row.split_at(expected.0 as usize * 4);
                 assert!(padding.iter().all(|&byte| byte == 7), "the padding stays");
                 for (x, pixel) in (0u32..).zip(pixels.chunks_exact(4)) {
-                    // Scaling and chroma mix the colours where the quarters meet.
+                    // Scaling and chroma mix the colors where the quarters meet.
                     if x.abs_diff(expected.0 / 2) < 4 || y.abs_diff(expected.1 / 2) < 4 {
                         continue;
                     }

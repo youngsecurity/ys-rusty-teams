@@ -23,7 +23,7 @@ const RENAME_GROUP: &str = "RenameCalendarGroup";
 const DELETE_GROUP: &str = "DeleteCalendarGroup";
 const SET_COLOR: &str = "SetCalendarHexColor";
 const CLEAR_COLOR: &str = "SetCalendarColor";
-/// `CalendarColor` of an entry without a colour of its own.
+/// `CalendarColor` of an entry without a color of its own.
 const AUTOMATIC: i64 = -1;
 const VIEW_STATE: &str = "OWA.ViewStateConfiguration";
 const SELECTED_CALENDARS: &str = "SelectedCalendarsDesktop";
@@ -38,7 +38,7 @@ const CUSTOM_GROUP: i64 = 3;
 const ORG_TEAM_GROUP: i64 = 4;
 
 /// The ticked list is one value: two changes at once would drop one of them.
-/// Holds the new id of every entry a colour change replaced: a change made meanwhile still
+/// Holds the new id of every entry a color change replaced: a change made meanwhile still
 /// names the old one.
 static WRITING: tokio::sync::Mutex<BTreeMap<String, String>> =
     tokio::sync::Mutex::const_new(BTreeMap::new());
@@ -100,7 +100,7 @@ pub struct PersonCalendar {
     pub id: String,
     pub name: String,
     pub email: String,
-    /// RGB colour picked in Outlook; `None` is "Automatic".
+    /// RGB color picked in Outlook; `None` is "Automatic".
     pub color: Option<u32>,
     pub selected: bool,
     /// `PeopleGroup::guid` of the group the person is in.
@@ -521,11 +521,11 @@ fn create_payload(name: &str, email: &str, group: &str) -> Value {
     json!({"newCalendarName": name, "parentGroupGuid": group, "emailAddress": email})
 }
 
-/// Action and payload for a colour; `None` is "Automatic".
+/// Action and payload for a color; `None` is "Automatic".
 fn color_change(item: Value, color: Option<u32>) -> (&'static str, Value) {
     match color {
         Some(rgb) => {
-            // Outlook sends the colour as a signed 32-bit ARGB number.
+            // Outlook sends the color as a signed 32-bit ARGB number.
             let argb = (0xff00_0000 | (rgb & 0x00ff_ffff)).cast_signed();
             (SET_COLOR, json!({"itemId": item, "hexColor": argb}))
         }
@@ -672,7 +672,7 @@ fn listed(body: &Value) -> Result<PeopleList> {
     })
 }
 
-/// Moves a person one step. The neighbours come from the list as it is now, so quick clicks add
+/// Moves a person one step. The neighbors come from the list as it is now, so quick clicks add
 /// up; at the end of the list nothing happens.
 pub async fn step_person_calendar(session: &Session, id: &str, up: bool) -> Result<()> {
     let replaced = WRITING.lock().await;

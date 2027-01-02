@@ -223,7 +223,7 @@ impl<R: Remote> SyncEngine<R> {
     }
 
     /// Marks the image as being downloaded until the returned claim is dropped, also when the download
-    /// is cancelled halfway, so a later request is not turned away for good. `None` while another runs.
+    /// is canceled halfway, so a later request is not turned away for good. `None` while another runs.
     fn claim_image(&self, key: &str) -> Option<ImageClaim<'_>> {
         let claimed = self
             .images_in_flight

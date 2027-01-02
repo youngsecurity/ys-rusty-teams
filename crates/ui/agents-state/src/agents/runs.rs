@@ -1832,7 +1832,7 @@ pub(super) mod tests {
                     assert_eq!(run.state, RunState::Stopped);
                     assert_eq!(
                         run.current_step,
-                        "Session opened in a terminal - send cancelled"
+                        "Session opened in a terminal - send canceled"
                     );
                     assert!(!run.is_queued());
                 }
@@ -1844,7 +1844,7 @@ pub(super) mod tests {
                 let notice = stored.iter().find(|run| run.id == second).unwrap();
                 assert_eq!(
                     notice.current_step,
-                    "Session opened in a terminal - send cancelled"
+                    "Session opened in a terminal - send canceled"
                 );
             });
         }

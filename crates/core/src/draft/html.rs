@@ -871,7 +871,7 @@ struct SpanLines<'a> {
     mentions: Vec<(usize, usize, MentionInput)>,
     /// The sources of the images kept as an `IMAGE_SLOT` each, `None` when images are dropped.
     images: Option<Vec<String>>,
-    /// Clipboard HTML: colours snap to the Teams palettes or go, as the Teams compose box
+    /// Clipboard HTML: colors snap to the Teams palettes or go, as the Teams compose box
     /// pastes them.
     pasted: bool,
 }
@@ -966,7 +966,7 @@ impl SpanLines<'_> {
                     background,
                     children,
                 } => {
-                    // Teams snaps each element's colour before nesting applies: a colour
+                    // Teams snaps each element's color before nesting applies: a color
                     // that goes leaves the outer one, one that stays replaces it.
                     let pasted = self.pasted;
                     let color = color.and_then(|color| {

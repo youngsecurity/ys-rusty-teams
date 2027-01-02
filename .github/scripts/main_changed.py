@@ -2,7 +2,7 @@
 
 A push to main can replace the waiting jobs of an older push (.github/workflows/test.yml), so
 looking at the last push alone would leave the older code untested (#1141). This compares with
-the newest main commit whose jobs really ran and passed instead: a skipped, cancelled or failed
+the newest main commit whose jobs really ran and passed instead: a skipped, canceled or failed
 job never counts. macOS has its own such commit, because its runners often come late or never.
 
 Anything unclear (no such commit, a rewritten history, a file list that may be cut short) runs

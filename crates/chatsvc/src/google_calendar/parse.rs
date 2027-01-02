@@ -53,7 +53,7 @@ fn parse_event(
     default_reminders: &[u32],
 ) -> Option<CalendarEvent> {
     if entry.get("status").and_then(Value::as_str) == Some("cancelled") {
-        // Still show cancelled when times exist.
+        // Still show canceled when times exist.
     }
     let object_id = entry.get("id")?.as_str()?.to_owned();
     let (start, all_day) = event_instant(entry.get("start")?)?;

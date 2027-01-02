@@ -121,7 +121,7 @@ impl SidebarView {
         })
     }
 
-    /// A drag cancelled or ended outside the rows leaves no line for the next drag.
+    /// A drag canceled or ended outside the rows leaves no line for the next drag.
     pub(super) fn forget_ended_chat_drop(&mut self, cx: &App) {
         if !cx.has_active_drag() {
             self.chat_drop = None;

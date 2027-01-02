@@ -1,7 +1,7 @@
 //! Offline clip replay metrics for camera background effects (`#1334`, Step 1).
 //!
 //! Scores consecutive alpha stability (p1/p5 IoU), transient dropout events,
-//! torso coverage, halo outside the labelled person region, mask age, inference
+//! torso coverage, halo outside the labeled person region, mask age, inference
 //! errors / cleared masks, per-step timings, and CPU-vs-GPU output parity.
 
 use std::collections::VecDeque;
@@ -55,7 +55,7 @@ pub struct ClipMetadata {
     pub person: Option<BoxRect>,
 }
 
-/// A labelled evaluation region: either a rectangle or a pixel bitmap.
+/// A labeled evaluation region: either a rectangle or a pixel bitmap.
 #[derive(Clone, Debug)]
 pub enum RegionMask {
     Box(BoxRect),

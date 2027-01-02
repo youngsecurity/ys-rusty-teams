@@ -155,7 +155,7 @@ fn order_text(order: &[SidebarTab]) -> String {
     keys.collect::<Vec<_>>().join(",")
 }
 
-/// `tab` at place `to` of the shown ones. The hidden ones keep their neighbours.
+/// `tab` at place `to` of the shown ones. The hidden ones keep their neighbors.
 fn moved(
     order: &[SidebarTab],
     shown: &[SidebarTab],
@@ -406,7 +406,7 @@ fn rail_event(event: &AppEvent) -> bool {
     )
 }
 
-/// Beside the entry, not on it: hovering colours only the entry.
+/// Beside the entry, not on it: hovering colors only the entry.
 fn open_bar() -> Div {
     let (width, height) = OPEN_BAR;
     div()

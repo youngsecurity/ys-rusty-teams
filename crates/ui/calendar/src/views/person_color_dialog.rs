@@ -1,4 +1,4 @@
-//! "Custom" in the colour menu of a person's calendar: any colour, by sliders or hex value.
+//! "Custom" in the color menu of a person's calendar: any color, by sliders or hex value.
 
 use chatsvc::outlook_people_calendars::PersonCalendar;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -24,7 +24,7 @@ struct CustomColorForm {
     _picked: Subscription,
 }
 
-/// RGB without the opacity, which a calendar colour does not have.
+/// RGB without the opacity, which a calendar color does not have.
 fn rgb_of(color: Hsla) -> u32 {
     let color = Rgba::from(color);
     let byte = |part: f32| (part.clamp(0., 1.) * 255.).round() as u32;
@@ -89,7 +89,7 @@ impl Render for CustomColorForm {
     }
 }
 
-/// Starts from the colour the person has now.
+/// Starts from the color the person has now.
 pub fn open_custom_color(
     state: Entity<CalendarState>,
     person: &PersonCalendar,

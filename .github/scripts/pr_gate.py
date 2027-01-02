@@ -369,7 +369,7 @@ def check(pull_request: PullRequest) -> list[str]:
         if not IMAGE_PATTERN.search(visible_body) and not NO_VISUAL_CHECKBOX_PATTERN.search(visible_body):
             missing.append(
                 "**Screenshot**: the change touches UI code. Add a shot of the changed area taken with `--demo` data, "
-                "or tick `No visible change` and say why."
+                "or check the `No visible change` box and say why."
             )
 
     tests = find_section(sections, "Tests") or ""

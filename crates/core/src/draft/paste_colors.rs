@@ -1,14 +1,14 @@
-//! Teams maps the colours of pasted HTML onto its compose palettes: a colour within a CIE94
-//! distance of 15 from a palette colour becomes that colour, anything further is dropped. A
+//! Teams maps the colors of pasted HTML onto its compose palettes: a color within a CIE94
+//! distance of 15 from a palette color becomes that color, anything further is dropped. A
 //! list of page and theme backgrounds is never a highlight. Source: the Teams web client's
 //! paste style normalizer.
 
-/// The compose font colours, in Teams' order.
+/// The compose font colors, in Teams' order.
 pub const FONT_COLORS: [u32; 8] = [
     0xB6424C, 0xCD5937, 0xFDC030, 0xBDCB4C, 0x2B9B62, 0x37797B, 0x1E53A3, 0xA5397A,
 ];
 
-/// The compose highlight colours, in Teams' order.
+/// The compose highlight colors, in Teams' order.
 pub const HIGHLIGHT_COLORS: [u32; 8] = [
     0xDF9299, 0xF4A593, 0xFDD472, 0xE5F18F, 0x82CDA8, 0x9DD9DB, 0xC7D4E8, 0xEBD3E1,
 ];
@@ -43,7 +43,7 @@ fn nearest(color: u32, palette: &[u32]) -> Option<u32> {
         .map(|(candidate, _)| candidate)
 }
 
-/// CIE94 with graphic arts weights, measured from the pasted colour.
+/// CIE94 with graphic arts weights, measured from the pasted color.
 fn distance(pasted: [f64; 3], palette: [f64; 3]) -> f64 {
     let [lightness, a, b] = pasted;
     let [palette_lightness, palette_a, palette_b] = palette;
@@ -57,7 +57,7 @@ fn distance(pasted: [f64; 3], palette: [f64; 3]) -> f64 {
     ((lightness - palette_lightness).powi(2) + chroma_term.powi(2) + hue_term.powi(2)).sqrt()
 }
 
-/// CIE L*a*b* of an sRGB colour, D65 white.
+/// CIE L*a*b* of an sRGB color, D65 white.
 fn lab(color: u32) -> [f64; 3] {
     let linear = |shift: u32| {
         let channel = f64::from(color >> shift & 0xff) / 255.;
@@ -85,7 +85,7 @@ fn lab(color: u32) -> [f64; 3] {
 mod tests {
     use super::*;
 
-    /// What the Teams web client kept when these colours were pasted into its compose box.
+    /// What the Teams web client kept when these colors were pasted into its compose box.
     #[test]
     fn colours_map_like_the_teams_compose_box() {
         assert_eq!(highlight(0xF8F8F8), None);

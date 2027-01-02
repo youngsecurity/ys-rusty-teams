@@ -583,7 +583,7 @@ fn stop_before_start(control: &CallControl) {
 }
 
 /// Teams answers 404 when the caller already hung up. While we are still connecting
-/// that is a cancelled ring, not a failed call.
+/// that is a canceled ring, not a failed call.
 pub(super) fn accept_found_no_call(error: &Error) -> bool {
     let Error::Signaling(reason) = error else {
         return false;

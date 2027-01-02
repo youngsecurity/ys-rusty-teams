@@ -88,7 +88,7 @@ impl FileKind {
 }
 
 /// The highlighter language for a text or code file the viewer opens, by extension; `plaintext`
-/// shows it without colours. `None` when no grammar matches; the viewer shows those as plain text.
+/// shows it without colors. `None` when no grammar matches; the viewer shows those as plain text.
 pub fn preview_language(name: &str) -> Option<&'static str> {
     let (_, extension) = name.rsplit_once('.')?;
     crate::code_language(extension).map(|language| language.id)

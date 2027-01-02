@@ -5,7 +5,7 @@ GitHub cancels it with "The job was not acquired by Runner". Only that job is re
 rerun is started with the workflow token, and GitHub does not start workflows for what that
 token does, so a second miss stays for a person to rerun. Only the newest run of its branch or tag
 is rerun: rerunning an older one would cancel the newer one through the workflow's concurrency.
-A job cancelled for any other reason (a newer push, a timeout) stays as it is.
+A job canceled for any other reason (a newer push, a timeout) stays as it is.
 
 In a Build run GitHub reruns the jobs that need the macOS job as well, so the Release job runs
 again and adds the macOS zip to the release it already published without it.
@@ -33,9 +33,9 @@ def job_to_retry(
     """`annotations(job_id)` returns the job's annotation messages."""
     job = next((job for job in jobs if job.get("name") == name), None)
     if job is None or job.get("conclusion") != "cancelled":
-        return None, f"{name} was not cancelled"
+        return None, f"{name} was not canceled"
     if not any(NOT_ACQUIRED in message for message in annotations(job["id"])):
-        return None, f"{name} was cancelled for another reason than runner capacity"
+        return None, f"{name} was canceled for another reason than runner capacity"
     if attempt >= MAX_ATTEMPTS:
         return None, f"{name} got no runner in {attempt} attempts, giving up"
     if not newest_run:

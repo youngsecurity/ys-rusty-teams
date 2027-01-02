@@ -1,6 +1,6 @@
 //! The telephony controls of a USB headset on Windows (HID usage page Telephony, usage Headset).
 //! While a call runs, the headset's Phone Mute button toggles the call's mute, and the Off-Hook
-//! and Mute LEDs show the call, for headsets that honour them. Only the headset that holds the
+//! and Mute LEDs show the call, for headsets that honor them. Only the headset that holds the
 //! call's microphone is followed: the HID interface and the audio endpoint share a container id.
 
 use std::sync::Arc;

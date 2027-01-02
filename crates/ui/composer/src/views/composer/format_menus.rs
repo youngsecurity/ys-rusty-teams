@@ -35,7 +35,7 @@ pub(super) struct Swatch {
     pub(super) color: u32,
 }
 
-/// Teams' font colour palette (`categoryColors`, shades in the compose bundle).
+/// Teams' font color palette (`categoryColors`, shades in the compose bundle).
 pub(super) const FONT_COLORS: [Swatch; 8] = [
     Swatch {
         name: "composer.format.color_red",
@@ -544,7 +544,7 @@ mod tests {
 
     use super::{FONT_COLORS, FONT_SIZES, HIGHLIGHT_COLORS, PARAGRAPH_STYLES, paragraph_label};
 
-    /// Paste snaps colours to these palettes in `teams-core`; the swatches must offer the same.
+    /// Paste snaps colors to these palettes in `teams-core`; the swatches must offer the same.
     #[test]
     fn swatches_are_the_paste_palettes() {
         assert_eq!(

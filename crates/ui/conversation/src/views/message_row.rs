@@ -99,7 +99,7 @@ pub const REMINDER_MARK_TAG: &str = "message-reminder-mark";
 const FORWARDED_SIZE: f32 = 11.;
 const MENTION_MARK_SIZE: f32 = 16.;
 const MENTION_MARK_GAP: f32 = 6.;
-/// Centres the mark on the first line of text, below the bubble's border and padding.
+/// Centers the mark on the first line of text, below the bubble's border and padding.
 const MENTION_MARK_DROP: f32 = 2.8;
 const IMPORTANCE_LABEL_SIZE: f32 = 12.;
 const IMPORTANCE_LINE_HEIGHT: f32 = 16.;

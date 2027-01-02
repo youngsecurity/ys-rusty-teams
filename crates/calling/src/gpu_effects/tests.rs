@@ -55,7 +55,7 @@ fn frame() -> I420Buffer {
     painted(I420Buffer::new(WIDTH as u32, HEIGHT as u32))
 }
 
-/// A textured background and a person-shaped ellipse with a different colour. Row padding is
+/// A textured background and a person-shaped ellipse with a different color. Row padding is
 /// set too, so two frames painted alike are equal byte for byte.
 fn painted(mut buffer: I420Buffer) -> I420Buffer {
     let (width, height) = (buffer.width() as usize, buffer.height() as usize);

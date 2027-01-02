@@ -460,7 +460,7 @@ impl TeamsSource for AppSource {
                 .map_err(|error| SourceError::Failed(error.to_string()))?;
             let count = events.len();
             let shown = &mut events[detailed.start.min(count)..detailed.end.min(count)];
-            // Cancelled events also get details: a list payload can omit the iCal UID that
+            // Canceled events also get details: a list payload can omit the iCal UID that
             // a sync needs to match the deletion.
             let ids: Vec<(String, Option<String>)> = shown
                 .iter()

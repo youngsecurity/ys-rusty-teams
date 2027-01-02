@@ -199,7 +199,7 @@ fn round_half_toward_zero(value: f32) -> f32 {
 }
 
 /// The sprite atlas packs images without gaps and samples linearly, so the outer texels
-/// of a photo blend with its neighbour. Repeated edge texels keep that blend inside the photo.
+/// of a photo blend with its neighbor. Repeated edge texels keep that blend inside the photo.
 pub fn with_edge_margin(texture: &RgbaImage, margin: u32) -> RgbaImage {
     let (width, height) = texture.dimensions();
     RgbaImage::from_fn(width + 2 * margin, height + 2 * margin, |x, y| {

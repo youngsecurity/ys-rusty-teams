@@ -1,6 +1,6 @@
 //! Personal Teams Free protocol adapter (ADR 0031 / #169).
 //!
-//! Hosts and paths come from a sanitised `teams.live.com` capture in
+//! Hosts and paths come from a sanitized `teams.live.com` capture in
 //! `docs/research/internal-endpoints.md`. List/read/send and inline images are researched; other
 //! operations still return [`PersonalError::NotResearched`].
 

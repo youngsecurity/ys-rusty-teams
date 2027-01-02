@@ -369,11 +369,11 @@ mod tests {
     fn the_reasons_use_the_teams_wording_per_feature() {
         assert_eq!(
             RecordBlock::Role.reason(RecordFeature::Transcription),
-            "Only meeting organisers and presenters can control transcription"
+            "Only meeting organizers and presenters can control transcription"
         );
         assert_eq!(
             RecordBlock::CallPolicy.reason(RecordFeature::Recording),
-            "Unavailable for this call due to organisation policy. Reach out to your IT admin to get access."
+            "Unavailable for this call due to organization policy. Reach out to your IT admin to get access."
         );
         assert_eq!(
             RecordBlock::MeetingPolicy.reason(RecordFeature::Transcription),

@@ -1,6 +1,6 @@
 # The settings file
 
-Theme, colours, zoom and font are in one file for all your accounts on this computer. You can edit it by hand, and keep it with your dotfiles.
+Theme, colors, zoom and font are in one file for all your accounts on this computer. You can edit it by hand, and keep it with your dotfiles.
 
 | System | File |
 |---|---|

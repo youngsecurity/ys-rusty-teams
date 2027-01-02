@@ -9,7 +9,7 @@ use crate::spans::{Span, html_to_spans};
 static STYLES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"\sstyle="[^"]*""#).expect("a fixed pattern"));
 
-/// What the component says. Its styles are for a white page of their own (dark text, grey table
+/// What the component says. Its styles are for a white page of their own (dark text, gray table
 /// heads), so they are left out.
 pub fn loop_component_spans(html: &str) -> Vec<Span> {
     html_to_spans(&STYLES.replace_all(html, ""))

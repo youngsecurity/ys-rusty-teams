@@ -30,7 +30,7 @@ const LIST_REFRESH: Duration = Duration::from_secs(10 * 60);
 /// Graph's limit for one `getSchedule` request.
 const SCHEDULES_PER_REQUEST: usize = 20;
 const CACHE_KEY: &str = "people_calendars";
-/// Ids a colour change replaced whose tick has not moved to the new one yet.
+/// Ids a color change replaced whose tick has not moved to the new one yet.
 const REPLACED_KEY: &str = "people_calendars_replaced";
 /// Waits before the list is read again when that failed after a change that was not saved: until
 /// then the list shows a tick the account does not have.
@@ -42,7 +42,7 @@ const LIST_RETRIES: [Duration; 3] = [
 /// `account_id` of a colleague's entries.
 const PERSON_ACCOUNT: &str = "person";
 
-/// The colours Teams offers for a calendar.
+/// The colors Teams offers for a calendar.
 pub const PERSON_COLORS: [u32; 15] = [
     0x0000_78d4,
     0x0000_cc6a,
@@ -151,7 +151,7 @@ impl PeopleCalendars {
         let Some(id) = event.calendar_id.as_deref() else {
             return false;
         };
-        // Removed, or listed under a new id after a colour change.
+        // Removed, or listed under a new id after a color change.
         if !self.list.people.iter().any(|person| person.id == id) {
             return true;
         }
@@ -175,10 +175,10 @@ impl PeopleCalendars {
             })
     }
 
-    /// One colour per person, in list order. "Automatic" takes the colours nobody picked, so
+    /// One color per person, in list order. "Automatic" takes the colors nobody picked, so
     /// people stay apart where their calendars share a grid. It goes by address, so a person
-    /// keeps the colour when the list is sorted. The teams of the org chart come last, and somebody
-    /// who is in the own list too has the colour from there.
+    /// keeps the color when the list is sorted. The teams of the org chart come last, and somebody
+    /// who is in the own list too has the color from there.
     pub fn colors(&self) -> Vec<u32> {
         let people = &self.list.people;
         let picked: Vec<u32> = people.iter().filter_map(|person| person.color).collect();
@@ -1170,7 +1170,7 @@ mod tests {
         assert!(outdated(private, false, 16, &events[0]));
         // Another week says nothing about it.
         assert!(!outdated(Vec::new(), false, 23, &events[0]));
-        // A colour change can list the person under a new id.
+        // A color change can list the person under a new id.
         people.list.people[1].id = "new-id".to_owned();
         assert!(people.outdated(&events[0]));
         assert!(!people.outdated(&own));
@@ -1271,14 +1271,14 @@ mod tests {
         people.list.people[1].color = Some(PERSON_COLORS[0]);
         let mut before = people.colors();
         assert_eq!(before[1], PERSON_COLORS[0]);
-        // Lena moves up past Priya and takes the colour along.
+        // Lena moves up past Priya and takes the color along.
         people.list.step_person("demo-lena", true);
         let after = people.colors();
         assert_eq!((after[2], after[3]), (before[3], before[2]));
         before.sort_unstable();
         before.dedup();
         assert_eq!(before.len(), people.list.people.len());
-        // A team of the org chart changes no colour, and repeats the one of somebody known.
+        // A team of the org chart changes no color, and repeats the one of somebody known.
         let own = people.colors();
         let team = people
             .list
@@ -1290,7 +1290,7 @@ mod tests {
         let colors = people.colors();
         assert_eq!(colors[..team], own[..team]);
         assert_eq!(colors[team], colors[2]);
-        // More people than colours.
+        // More people than colors.
         people.list.people = vec![people.list.people[0].clone(); 20];
         assert_eq!(people.colors().len(), 20);
     }

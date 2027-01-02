@@ -216,7 +216,7 @@ impl ShareTakeover {
     }
 
     /// Clears a queued share request skipped before dispatch because a newer
-    /// description for the same mid superseded or cancelled it.
+    /// description for the same mid superseded or canceled it.
     pub(super) fn drop_pending_share_request(&mut self, request_id: u32) -> bool {
         if self.active_request_id == Some(request_id) {
             return self.rollback_share_request(request_id);
